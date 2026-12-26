@@ -13,9 +13,7 @@ const DAFTAR_NAMA_HARI = [
 
 const padDua = (angka) => String(angka).padStart(2, '0');
 
-const keObjekWIB = (tanggal = new Date()) => {
-  return new Date(tanggal.getTime() + OFFSET_WIB_MS);
-};
+const keObjekWIB = (tanggal = new Date()) => new Date(tanggal.getTime() + OFFSET_WIB_MS);
 
 const formatWaktuWIB = (tanggal = new Date()) => {
   const wib = keObjekWIB(tanggal);
@@ -29,16 +27,24 @@ const formatWaktuWIB = (tanggal = new Date()) => {
   return `${tahun}-${bulan}-${hari} ${jam}:${menit}:${detik}`;
 };
 
+const keStringWIB = (nilai) => {
+  if (nilai instanceof Date) {
+    return formatWaktuWIB(nilai);
+  }
+  return nilai;
+};
+
 const waktuSekarangWIB = () => formatWaktuWIB(new Date());
 
 const tanggalHariIniWIB = () => formatWaktuWIB(new Date()).slice(0, 10);
 
-const namaHariWIB = (tanggal = new Date()) => {
-  const wib = keObjekWIB(tanggal);
-  return DAFTAR_NAMA_HARI[wib.getUTCDay()];
-};
+const namaHariWIB = (tanggal = new Date()) => DAFTAR_NAMA_HARI[keObjekWIB(tanggal).getUTCDay()];
 
 const parseWaktuWIB = (teksWaktu) => {
+  if (teksWaktu instanceof Date) {
+    return Number.isNaN(teksWaktu.getTime()) ? null : teksWaktu;
+  }
+
   if (typeof teksWaktu !== 'string') {
     return null;
   }
@@ -97,21 +103,20 @@ const batasBulanLaluWIB = (jumlahBulan, referensi = new Date()) => {
   return formatWaktuWIB(new Date(batasUtcMs - OFFSET_WIB_MS));
 };
 
-const batasDuaBelasBulanLaluWIB = (referensi = new Date()) => {
-  return batasBulanLaluWIB(12, referensi);
-};
+const batasDuaBelasBulanLaluWIB = (referensi = new Date()) => batasBulanLaluWIB(12, referensi);
 
-const batasDuaPuluhEmpatBulanLaluWIB = (referensi = new Date()) => {
-  return batasBulanLaluWIB(24, referensi);
-};
+const batasDuaPuluhEmpatBulanLaluWIB = (referensi = new Date()) => batasBulanLaluWIB(24, referensi);
 
-const sudahBerusiaDuaBelasBulan = (teksWaktuWIB, referensi = new Date()) => {
-  const teksNormal =
-    typeof teksWaktuWIB === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(teksWaktuWIB.trim())
-      ? `${teksWaktuWIB.trim()} 00:00:00`
-      : teksWaktuWIB;
+const sudahBerusiaDuaBelasBulan = (nilaiWaktu, referensi = new Date()) => {
+  const waktu =
+    nilaiWaktu instanceof Date
+      ? (Number.isNaN(nilaiWaktu.getTime()) ? null : nilaiWaktu)
+      : parseWaktuWIB(
+          typeof nilaiWaktu === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(nilaiWaktu.trim())
+            ? `${nilaiWaktu.trim()} 00:00:00`
+            : nilaiWaktu
+        );
 
-  const waktu = parseWaktuWIB(teksNormal);
   const batas = parseWaktuWIB(batasDuaBelasBulanLaluWIB(referensi));
 
   if (!waktu || !batas) {
@@ -123,6 +128,7 @@ const sudahBerusiaDuaBelasBulan = (teksWaktuWIB, referensi = new Date()) => {
 
 module.exports = {
   formatWaktuWIB,
+  keStringWIB,
   waktuSekarangWIB,
   tanggalHariIniWIB,
   namaHariWIB,

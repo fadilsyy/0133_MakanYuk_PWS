@@ -1,9 +1,7 @@
 const AppError = require('../utils/appError');
 const { gagal } = require('../utils/respons');
 
-const ruteTidakDitemukan = (req, res) => {
-  return gagal(res, 404, 'Rute tidak ditemukan');
-};
+const ruteTidakDitemukan = (req, res) => gagal(res, 404, 'Rute tidak ditemukan');
 
 const penanganError = (err, req, res, next) => {
   if (res.headersSent) {
@@ -22,16 +20,16 @@ const penanganError = (err, req, res, next) => {
     return gagal(res, 400, 'Format JSON tidak valid');
   }
 
-  if (err && (err.code === 'ER_CHECK_CONSTRAINT_VIOLATED' || err.errno === 3819)) {
-    return gagal(res, 400, 'Data tidak memenuhi aturan format');
-  }
-
-  if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
+  if (err && err.name === 'SequelizeUniqueConstraintError') {
     return gagal(res, 409, 'Data sudah digunakan');
   }
 
-  if (err && (err.code === 'ER_SIGNAL_EXCEPTION' || err.errno === 1644)) {
-    return gagal(res, 422, 'Permintaan melanggar aturan bisnis');
+  if (err && err.name === 'SequelizeValidationError') {
+    return gagal(res, 400, 'Data tidak memenuhi aturan format');
+  }
+
+  if (err && err.name === 'SequelizeForeignKeyConstraintError') {
+    return gagal(res, 400, 'Referensi data tidak valid atau masih digunakan');
   }
 
   console.error(err);

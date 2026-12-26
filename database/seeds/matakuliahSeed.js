@@ -1,29 +1,23 @@
-const pool = require('../../config/db');
+const { Matakuliah } = require('../../models');
 
-// 52 mata kuliah kurikulum (slot placeholder TIxxx-1..TIxxx-5 disaring)
-// + 10 mata kuliah pilihan peminatan (SE & NS)
 const DATA_MATAKULIAH = [
-  // Semester 1
   ['TI101', 'Fisika dan Elektronika Teknologi Informasi'],
   ['TI102', 'Matematika Teknologi Informasi 1'],
   ['TI103', 'Dasar Teknologi Informasi'],
   ['TI104', 'Logika Teknik Pemrograman'],
   ['TI105', 'Perancangan Basis Data'],
   ['TI106', 'Rekayasa Kebutuhan'],
-  // Semester 2
   ['TI201', 'Matematika Teknologi Informasi 2'],
   ['TI202', 'Algoritma dan Struktur Data'],
   ['TI203', 'Pemrograman Dasar'],
   ['TI204', 'Administrasi Basis Data'],
   ['TI205', 'Dasar Jaringan'],
-  // Semester 3
   ['TI301', 'Probabilitas dan Statistika'],
   ['TI302', 'Pemrograman Multiplatform'],
   ['TI303', 'Implementasi Basis Data'],
   ['TI304', 'Switching dan Wireless'],
   ['TI305', 'Teknologi Server'],
   ['TI306', 'Perancangan Berorientasi Objek'],
-  // Semester 4
   ['TI401', 'Pengembangan Desain Web'],
   ['TI402', 'Pengembangan Aplikasi Basis Data'],
   ['TI403', 'Routing dan Keamanan Jaringan'],
@@ -31,7 +25,6 @@ const DATA_MATAKULIAH = [
   ['TI405', 'Interaksi Manusia Komputer'],
   ['TI406', 'Pengujian dan Penjaminan Mutu Perangkat Lunak'],
   ['TI409', 'Praktik Profesional'],
-  // Semester 5
   ['TI501', 'Pengembangan Aplikasi Web'],
   ['TI502', 'Pengembangan Aplikasi Mobile'],
   ['TI503', 'Pengembangan Web Service'],
@@ -39,11 +32,9 @@ const DATA_MATAKULIAH = [
   ['TI505', 'Tata Kelola Teknologi Informasi'],
   ['TI506', 'Manajemen Proyek'],
   ['TI508', 'Technopreneurship'],
-  // Semester 6
   ['TI603', 'Deployment Perangkat Lunak'],
   ['TI604', 'Metode Penelitian'],
   ['TI605', 'Persiapan TOEFL'],
-  // Pilihan Peminatan (SE & NS)
   ['TISE01', 'Pengembangan Game'],
   ['TISE02', 'Teknologi Multimedia'],
   ['TINS01', 'Blockchain'],
@@ -54,16 +45,11 @@ const DATA_MATAKULIAH = [
   ['TINS03', 'Core Network'],
   ['TINS04', 'Programmable Infrastructure'],
   ['TINS05', 'Routing Lanjut']
-];
+].map(([kode_mk, nama_matakuliah]) => ({ kode_mk, nama_matakuliah }));
 
 const seedMatakuliah = async () => {
-  const [hasil] = await pool.query(
-    'INSERT IGNORE INTO matakuliah (kode_mk, nama_matakuliah) VALUES ?',
-    [DATA_MATAKULIAH]
-  );
-
-  const ditambahkan = hasil.affectedRows;
-  return `${ditambahkan} mata kuliah ditambahkan (${DATA_MATAKULIAH.length - ditambahkan} dilewati).`;
+  await Matakuliah.bulkCreate(DATA_MATAKULIAH, { ignoreDuplicates: true });
+  return `${DATA_MATAKULIAH.length} mata kuliah diproses.`;
 };
 
 module.exports = seedMatakuliah;

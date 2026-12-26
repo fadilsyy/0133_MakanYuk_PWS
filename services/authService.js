@@ -1,7 +1,7 @@
-const bcrypt = require('bcryptjs');
+const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
-const personModel = require('../models/personModel');
+const { Person } = require('../models');
 const AppError = require('../utils/appError');
 const { petakanPeranPublik } = require('../utils/peran');
 const {
@@ -24,9 +24,9 @@ const ambilProfilDariBaris = (baris) => {
   };
 };
 
-const buatToken = ({ uname, peran }, tipe, rahasia, masaBerlaku) => {
-  return jwt.sign({ uname, peran, tipe }, rahasia, { expiresIn: masaBerlaku });
-};
+const buatToken = ({ uname, peran }, tipe, rahasia, masaBerlaku) => (
+  jwt.sign({ uname, peran, tipe }, rahasia, { expiresIn: masaBerlaku })
+);
 
 const login = async (tubuh = {}) => {
   const uname = ambilTeks(tubuh.uname);
@@ -37,14 +37,12 @@ const login = async (tubuh = {}) => {
     password: wajibIsi(password, 'Password')
   });
 
-  const baris = await personModel.cariLoginByUname(uname);
+  const baris = await Person.findOne({
+    where: { uname },
+    attributes: ['person_id', 'uname', 'pass', 'nama', 'jenis_personel', 'status']
+  });
   const profil = ambilProfilDariBaris(baris);
-  if (!profil) {
-    throw new AppError(401, 'Uname atau password salah');
-  }
-
-  const cocok = await bcrypt.compare(password, baris.pass);
-  if (!cocok) {
+  if (!profil || !(await bcrypt.compare(password, baris.pass))) {
     throw new AppError(401, 'Uname atau password salah');
   }
 
@@ -75,12 +73,14 @@ const refresh = async (tubuh = {}) => {
     throw new AppError(401, 'Refresh token tidak valid');
   }
 
-  // Tolak selain refresh token (misalnya access token yang dipakai di /auth/refresh)
   if (!payload || payload.tipe !== 'refresh' || !payload.uname) {
     throw new AppError(401, 'Refresh token tidak valid');
   }
 
-  const baris = await personModel.cariProfilByUname(payload.uname);
+  const baris = await Person.findOne({
+    where: { uname: payload.uname },
+    attributes: ['person_id', 'uname', 'nama', 'jenis_personel', 'status']
+  });
   const profil = ambilProfilDariBaris(baris);
   if (!profil) {
     throw new AppError(401, 'Akun tidak ditemukan atau tidak aktif');

@@ -3,7 +3,8 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 
-const pool = require('./config/db');
+const connectDatabase = require('./config/db');
+const db = require('./models');
 const { periksaEnvServer } = require('./config/env');
 const { sukses } = require('./utils/respons');
 const { waktuSekarangWIB } = require('./utils/waktu');
@@ -28,12 +29,12 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '100kb' }));
 
-app.get('/api/v1/status', (req, res) => {
-  return sukses(res, 200, 'Layanan aktif', {
+app.get('/api/v1/status', (req, res) => (
+  sukses(res, 200, 'Layanan aktif', {
     layanan: 'MakanYuk API',
     waktu: waktuSekarangWIB()
-  });
-});
+  })
+));
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1', userRoutes);
@@ -43,25 +44,33 @@ app.use('/api/v1', logRoutes);
 app.use(ruteTidakDitemukan);
 app.use(penanganError);
 
-mulaiHapusLogLama();
+const mulaiServer = async () => {
+  await connectDatabase();
+  mulaiHapusLogLama();
 
-const server = app.listen(port, '0.0.0.0', () => {
-  console.log(`Server MakanYuk API berjalan di http://0.0.0.0:${port}`);
-});
-
-const tutupServer = (sinyal) => {
-  console.log(`Menerima ${sinyal}, menutup server...`);
-  hentikanHapusLogLama();
-
-  server.close(async () => {
-    try {
-      await pool.end();
-    } catch (err) {
-      console.error('Gagal menutup koneksi pool database:', err);
-    }
-    process.exit(0);
+  const server = app.listen(port, '0.0.0.0', () => {
+    console.log(`Server MakanYuk API berjalan di http://0.0.0.0:${port}`);
   });
+
+  const tutupServer = (sinyal) => {
+    console.log(`Menerima ${sinyal}, menutup server...`);
+    hentikanHapusLogLama();
+
+    server.close(async () => {
+      try {
+        await db.sequelize.close();
+      } catch (err) {
+        console.error('Gagal menutup koneksi database:', err);
+      }
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGINT', () => tutupServer('SIGINT'));
+  process.on('SIGTERM', () => tutupServer('SIGTERM'));
 };
 
-process.on('SIGINT', () => tutupServer('SIGINT'));
-process.on('SIGTERM', () => tutupServer('SIGTERM'));
+mulaiServer().catch((err) => {
+  console.error('Gagal menjalankan server:', err.message);
+  process.exit(1);
+});

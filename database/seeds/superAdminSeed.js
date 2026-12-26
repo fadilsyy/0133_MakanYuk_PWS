@@ -1,52 +1,44 @@
-const bcrypt = require('bcryptjs');
+const bcrypt = require('bcrypt');
 
-const { denganTransaksi } = require('../../config/db');
+const db = require('../../models');
 const { ambilConfigSuperAdmin } = require('../../config/env');
-const personModel = require('../../models/personModel');
+const { buatIdBerikutnya } = require('../../utils/idGenerator');
+
+const { Person, sequelize } = db;
 
 const seedSuperAdmin = async () => {
-  const dataSuperAdmin = ambilConfigSuperAdmin();
+  const data = ambilConfigSuperAdmin();
 
-  const superAdminAda = await personModel.cariSuperAdmin();
-  if (superAdminAda) {
+  if (await Person.findOne({ where: { jenis_personel: 'Super Admin' }, attributes: ['person_id'] })) {
     return 'Super Admin sudah ada, dilewati.';
   }
 
   const [unameAda, noTlpnAda] = await Promise.all([
-    personModel.cekUnameAda(dataSuperAdmin.uname),
-    personModel.cekNoTlpnAda(dataSuperAdmin.no_tlpn)
+    Person.findOne({ where: { uname: data.uname }, attributes: ['person_id'] }),
+    Person.findOne({ where: { no_tlpn: data.no_tlpn }, attributes: ['person_id'] })
   ]);
 
-  if (unameAda) {
-    throw new Error(`Uname '${dataSuperAdmin.uname}' sudah dipakai di tabel person.`);
-  }
-  if (noTlpnAda) {
-    throw new Error(`Nomor telepon '${dataSuperAdmin.no_tlpn}' sudah dipakai di tabel person.`);
-  }
+  if (unameAda) throw new Error(`Uname '${data.uname}' sudah dipakai di tabel person.`);
+  if (noTlpnAda) throw new Error(`Nomor telepon '${data.no_tlpn}' sudah dipakai di tabel person.`);
 
-  const hashPassword = await bcrypt.hash(dataSuperAdmin.password, 10);
+  const hashPassword = await bcrypt.hash(data.password, 10);
 
-  await denganTransaksi(async (koneksi) => {
-    const nomorBaru = await personModel.ambilNomorIdBerikutnya(koneksi);
-    const personId = `PS-${String(nomorBaru).padStart(3, '0')}`;
-
-    await personModel.tambahPerson(
-      {
-        personId,
-        uname: dataSuperAdmin.uname,
-        hashPassword,
-        nama: dataSuperAdmin.nama_admin,
-        jenisPersonel: 'Super Admin',
-        noTlpn: dataSuperAdmin.no_tlpn,
-        alamat: dataSuperAdmin.alamat,
-        idTele: null,
-        status: 'Aktif'
-      },
-      koneksi
-    );
+  await sequelize.transaction(async (transaction) => {
+    const personId = await buatIdBerikutnya(Person, 'person_id', 'PS-', transaction);
+    await Person.create({
+      person_id: personId,
+      uname: data.uname,
+      pass: hashPassword,
+      nama: data.nama_admin,
+      jenis_personel: 'Super Admin',
+      no_tlpn: data.no_tlpn,
+      alamat: data.alamat,
+      id_tele: null,
+      status: 'Aktif'
+    }, { transaction });
   });
 
-  return `Super Admin '${dataSuperAdmin.uname}' berhasil dibuat.`;
+  return `Super Admin '${data.uname}' berhasil dibuat.`;
 };
 
 module.exports = seedSuperAdmin;

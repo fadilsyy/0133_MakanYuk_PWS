@@ -10,38 +10,43 @@ const {
 
 const PASSWORD_DEFAULT_SEED = 'Password123';
 
-const cariVariabelKosong = (daftarKunci) => {
-  return daftarKunci.filter((kunci) => {
-    const nilai = process.env[kunci];
-    return !nilai || String(nilai).trim() === '';
-  });
+const adaNilai = (kunci) => {
+  const nilai = process.env[kunci];
+  return Boolean(nilai && String(nilai).trim() !== '');
+};
+
+const cariVariabelKosong = (daftarKunci) => daftarKunci.filter((kunci) => !adaNilai(kunci));
+
+const adaConfigDb = () => {
+  if (adaNilai('POSTGRES_URL') || adaNilai('DATABASE_URL')) {
+    return true;
+  }
+
+  return (
+    adaNilai('DB_HOST') &&
+    adaNilai('DB_USER') &&
+    (adaNilai('DB_DATABASE') || adaNilai('DB_NAME'))
+  );
 };
 
 const periksaEnvDb = () => {
-  const kosong = cariVariabelKosong(['DB_HOST', 'DB_USER', 'DB_NAME']);
-
-  if (process.env.DB_PASSWORD === undefined) {
-    kosong.push('DB_PASSWORD');
-  }
-
-  if (kosong.length > 0) {
-    throw new Error(`Konfigurasi database di .env belum lengkap: ${kosong.join(', ')}`);
+  if (!adaConfigDb()) {
+    throw new Error(
+      'Konfigurasi database di .env belum lengkap: isi POSTGRES_URL/DATABASE_URL atau DB_HOST, DB_USER, dan DB_DATABASE/DB_NAME'
+    );
   }
 };
 
 const periksaEnvServer = () => {
   const kosong = cariVariabelKosong([
-    'DB_HOST',
-    'DB_USER',
-    'DB_NAME',
     'JWT_SECRET',
     'JWT_REFRESH_SECRET',
     'JWT_ACCESS_EXPIRES',
     'JWT_REFRESH_EXPIRES'
   ]);
 
-  if (process.env.DB_PASSWORD === undefined) {
-    kosong.push('DB_PASSWORD');
+  if (!adaConfigDb()) {
+    kosong.unshift('POSTGRES_URL/DATABASE_URL atau DB_HOST, DB_USER, DB_DATABASE');
   }
 
   if (kosong.length > 0) {

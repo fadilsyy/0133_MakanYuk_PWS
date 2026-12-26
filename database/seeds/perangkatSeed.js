@@ -1,4 +1,6 @@
-const pool = require('../../config/db');
+const db = require('../../models');
+
+const { Person, Perangkat, Sequelize: { Op } } = db;
 
 const DATA_PERANGKAT = [
   ['rizky.pratama', 'fcm_mky_rizky_pratama_01_token_valid_2026'],
@@ -24,29 +26,24 @@ const DATA_PERANGKAT = [
 ];
 
 const seedPerangkat = async () => {
-  const [daftarPerson] = await pool.query(
-    "SELECT person_id, uname FROM person WHERE jenis_personel IN ('Asisten Dosen', 'Instruktur')"
-  );
+  const daftarPerson = await Person.findAll({
+    where: { jenis_personel: { [Op.in]: ['Asisten Dosen', 'Instruktur'] } },
+    attributes: ['person_id', 'uname'],
+    raw: true
+  });
   if (daftarPerson.length === 0) {
     throw new Error('Dependensi belum terpenuhi: jalankan seed asisten terlebih dahulu.');
   }
 
   const petaPersonId = new Map(daftarPerson.map((p) => [p.uname, p.person_id]));
-  const baris = DATA_PERANGKAT.map(([uname, fcmToken]) => {
-    const personId = petaPersonId.get(uname);
-    if (!personId) {
-      throw new Error(`Akun penerima '${uname}' belum ada di tabel person.`);
-    }
-    return [fcmToken, personId];
+  const baris = DATA_PERANGKAT.map(([uname, fcm_token]) => {
+    const person_id = petaPersonId.get(uname);
+    if (!person_id) throw new Error(`Akun penerima '${uname}' belum ada di tabel person.`);
+    return { fcm_token, person_id };
   });
 
-  const [hasil] = await pool.query(
-    'INSERT IGNORE INTO perangkat (fcm_token, person_id) VALUES ?',
-    [baris]
-  );
-
-  const ditambahkan = hasil.affectedRows;
-  return `${ditambahkan} perangkat ditambahkan (${DATA_PERANGKAT.length - ditambahkan} dilewati).`;
+  await Perangkat.bulkCreate(baris, { ignoreDuplicates: true });
+  return `${baris.length} perangkat diproses.`;
 };
 
 module.exports = seedPerangkat;

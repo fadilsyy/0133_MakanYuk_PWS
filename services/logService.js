@@ -1,9 +1,10 @@
-const personModel = require('../models/personModel');
-const logModel = require('../models/logModel');
+const db = require('../models');
 const AppError = require('../utils/appError');
 const {
   batasBulanLaluWIB,
   batasDuaPuluhEmpatBulanLaluWIB,
+  parseWaktuWIB,
+  keStringWIB,
   sudahBerusiaDuaBelasBulan
 } = require('../utils/waktu');
 const {
@@ -11,22 +12,48 @@ const {
   validasiUname,
   validasiWaktuKirim,
   validasiKeterangan,
-  validasiAtauLempar
+  validasiAtauLempar,
+  buatPolaLike
 } = require('../utils/validasi');
+
+const {
+  Person,
+  LogBroadcast,
+  sequelize,
+  Sequelize: { Op, literal }
+} = db;
+
+const PERAN_PENERIMA = ['Asisten Dosen', 'Instruktur'];
+
+const EKSPRESI_HARI_PG = `CASE EXTRACT(DOW FROM ("LogBroadcast"."waktu_kirim" AT TIME ZONE 'Asia/Jakarta'))
+  WHEN 0 THEN 'Minggu'
+  WHEN 1 THEN 'Senin'
+  WHEN 2 THEN 'Selasa'
+  WHEN 3 THEN 'Rabu'
+  WHEN 4 THEN 'Kamis'
+  WHEN 5 THEN 'Jumat'
+  WHEN 6 THEN 'Sabtu'
+END`;
+
+const formatBarisLog = (baris) => ({
+  id_log: baris.id_log,
+  person_id: baris.person_id,
+  uname: baris.person ? baris.person.uname : null,
+  nama: baris.person ? baris.person.nama : null,
+  waktu_kirim: keStringWIB(baris.waktu_kirim),
+  keterangan: baris.keterangan
+});
 
 const parseIdPositif = (nilai) => {
   const teks = ambilTeks(nilai);
-  if (!/^\d+$/.test(teks)) {
-    return null;
-  }
-
+  if (!/^\d+$/.test(teks)) return null;
   const angka = Number(teks);
   return angka > 0 ? angka : null;
 };
 
 const daftarLog = async (query = {}) => {
   const { bulan } = query;
-  let batasWaktu = null;
+  const where = {};
 
   if (bulan !== undefined && bulan !== '') {
     const teksBulan = typeof bulan === 'string' ? bulan.trim() : '';
@@ -37,10 +64,26 @@ const daftarLog = async (query = {}) => {
       });
     }
 
-    batasWaktu = batasBulanLaluWIB(angkaBulan);
+    where.waktu_kirim = { [Op.gte]: parseWaktuWIB(batasBulanLaluWIB(angkaBulan)) };
   }
 
-  return logModel.daftarLog({ batasWaktu, q: ambilTeks(query.q) });
+  const q = ambilTeks(query.q);
+  if (q) {
+    const pola = buatPolaLike(q);
+    where[Op.or] = [
+      { '$person.uname$': { [Op.iLike]: pola } },
+      { '$person.nama$': { [Op.iLike]: pola } },
+      literal(`(${EKSPRESI_HARI_PG}) ILIKE ${sequelize.escape(pola)}`)
+    ];
+  }
+
+  const baris = await LogBroadcast.findAll({
+    where,
+    include: [{ model: Person, as: 'person', attributes: ['uname', 'nama'], required: false }],
+    order: [['waktu_kirim', 'DESC'], ['id_log', 'DESC']]
+  });
+
+  return baris.map(formatBarisLog);
 };
 
 const tambahLog = async (tubuh = {}) => {
@@ -54,27 +97,29 @@ const tambahLog = async (tubuh = {}) => {
     keterangan: hasilKet.pesan
   });
 
-  const anggota = await personModel.cariPenerimaByUname(uname);
+  const anggota = await Person.findOne({
+    where: { uname, jenis_personel: { [Op.in]: PERAN_PENERIMA } },
+    attributes: ['person_id', 'uname', 'nama', 'status']
+  });
   if (!anggota) {
     throw new AppError(400, 'Data tidak valid', {
       uname: 'Uname bukan Asisten atau Instruktur yang terdaftar'
     });
   }
-
   if (anggota.status !== 'Aktif') {
     throw new AppError(400, 'Data tidak valid', {
       uname: 'Akun Asisten atau Instruktur tidak aktif'
     });
   }
 
-  const idLog = await logModel.tambahLog({
-    personId: anggota.person_id,
-    waktuKirim,
+  const baru = await LogBroadcast.create({
+    person_id: anggota.person_id,
+    waktu_kirim: parseWaktuWIB(waktuKirim),
     keterangan: hasilKet.nilai
   });
 
   return {
-    id_log: idLog,
+    id_log: baru.id_log,
     person_id: anggota.person_id,
     uname: anggota.uname,
     nama: anggota.nama,
@@ -89,7 +134,9 @@ const ubahLog = async (idInput, tubuh = {}) => {
     throw new AppError(404, 'Log broadcast tidak ditemukan');
   }
 
-  const logAda = await logModel.cariDetailById(idLog);
+  const logAda = await LogBroadcast.findByPk(idLog, {
+    include: [{ model: Person, as: 'person', attributes: ['uname', 'nama'], required: false }]
+  });
   if (!logAda) {
     throw new AppError(404, 'Log broadcast tidak ditemukan');
   }
@@ -101,16 +148,8 @@ const ubahLog = async (idInput, tubuh = {}) => {
     });
   }
 
-  await logModel.ubahKeterangan(idLog, hasilKet.nilai);
-
-  return {
-    id_log: logAda.id_log,
-    person_id: logAda.person_id,
-    uname: logAda.uname,
-    nama: logAda.nama,
-    waktu_kirim: logAda.waktu_kirim,
-    keterangan: hasilKet.nilai
-  };
+  await logAda.update({ keterangan: hasilKet.nilai });
+  return formatBarisLog(logAda);
 };
 
 const hapusLog = async (idInput) => {
@@ -119,7 +158,7 @@ const hapusLog = async (idInput) => {
     throw new AppError(404, 'Log broadcast tidak ditemukan');
   }
 
-  const logAda = await logModel.cariById(idLog);
+  const logAda = await LogBroadcast.findByPk(idLog, { attributes: ['id_log', 'waktu_kirim'] });
   if (!logAda) {
     throw new AppError(404, 'Log broadcast tidak ditemukan');
   }
@@ -128,12 +167,14 @@ const hapusLog = async (idInput) => {
     throw new AppError(422, 'Log berusia kurang dari 12 bulan tidak dapat dihapus');
   }
 
-  await logModel.hapusById(idLog);
+  await logAda.destroy();
 };
 
 const hapusLogLamaOtomatis = async () => {
   const batasWaktu = batasDuaPuluhEmpatBulanLaluWIB();
-  const jumlahTerhapus = await logModel.hapusLogSebelum(batasWaktu);
+  const jumlahTerhapus = await LogBroadcast.destroy({
+    where: { waktu_kirim: { [Op.lt]: parseWaktuWIB(batasWaktu) } }
+  });
   return { batasWaktu, jumlahTerhapus };
 };
 

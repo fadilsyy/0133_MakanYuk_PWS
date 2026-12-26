@@ -1,6 +1,7 @@
 require('dotenv').config();
 
-const pool = require('../config/db');
+const connectDatabase = require('../config/db');
+const db = require('../models');
 const { periksaEnvDb } = require('../config/env');
 const { URUTAN_SEED, jalankanSeed } = require('./seeds');
 
@@ -17,9 +18,10 @@ if (argumen.includes('--list')) {
 const mulai = async () => {
   try {
     periksaEnvDb();
+    await connectDatabase();
     await jalankanSeed(argumen);
   } finally {
-    await pool.end();
+    await db.sequelize.close();
   }
 };
 
