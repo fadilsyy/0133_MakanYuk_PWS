@@ -3,3 +3,5 @@ node_modules/
 *firebase*adminsdk*.json
 AGENTS.md
 docs/
+!docs/openapi.json
+!docs/swagger.js

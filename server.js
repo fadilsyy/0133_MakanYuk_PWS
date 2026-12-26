@@ -30,6 +30,9 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '100kb' }));
 
+// Dokumentasi Swagger dapat diakses tanpa login dan tanpa koneksi database.
+app.use(require('./docs/swagger'));
+
 app.get('/api/v1/status', (req, res) => (
   sukses(res, 200, 'Layanan aktif', {
     layanan: 'MakanYuk API',
@@ -72,7 +75,11 @@ const mulaiServer = async () => {
   process.on('SIGTERM', () => tutupServer('SIGTERM'));
 };
 
-mulaiServer().catch((err) => {
-  console.error('Gagal menjalankan server:', err.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  mulaiServer().catch((err) => {
+    console.error('Gagal menjalankan server:', err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = app;

@@ -4,6 +4,7 @@
   "description": "REST API Sistem Pengambilan MBG Asisten dan Instruktur",
   "main": "server.js",
   "scripts": {
+    "test": "node --test tests/swagger.test.js",
     "start": "node server.js",
     "dev": "nodemon server.js",
     "migrate": "npx sequelize-cli db:migrate",
