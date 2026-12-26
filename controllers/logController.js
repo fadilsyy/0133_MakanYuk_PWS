@@ -26,10 +26,19 @@ const hapusLog = async (req, res) => {
   return sukses(res, 200, 'Log broadcast berhasil dihapus');
 };
 
+const hapusLogLama = async (req, res) => {
+  const { batasWaktu, jumlahTerhapus } = await logService.hapusLogLamaOtomatis();
+  return sukses(res, 200, 'Pembersihan log lama selesai', {
+    batas_waktu: batasWaktu,
+    jumlah_terhapus: jumlahTerhapus
+  });
+};
+
 module.exports = {
   daftarLog,
   detailLog,
   tambahLog,
   ubahLog,
-  hapusLog
+  hapusLog,
+  hapusLogLama
 };

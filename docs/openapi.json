@@ -1,0 +1,986 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "MakanYuk API",
+    "version": "1.0.0",
+    "description": "REST API Sistem Pengambilan MBG Asisten dan Instruktur. Lakukan login melalui POST /auth/login untuk memperoleh JWT access token, lalu klik Authorize dan masukkan token Bearer."
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "Server aktif (localhost atau Vercel)"
+    }
+  ],
+  "tags": [
+    { "name": "Status", "description": "Cek ketersediaan layanan" },
+    { "name": "Authentication", "description": "Login, refresh token, dan registrasi akun berbasis RBAC" },
+    { "name": "Admin", "description": "CRUDS akun Admin (khusus Super Admin)" },
+    { "name": "Asisten", "description": "CRUDS akun Asisten Dosen (Admin & Super Admin)" },
+    { "name": "Instruktur", "description": "CRUDS akun Instruktur (Admin & Super Admin)" },
+    { "name": "Profil", "description": "Informasi pribadi dan ganti password (Asisten & Instruktur)" },
+    { "name": "Jadwal", "description": "CRUDS jadwal penugasan & ringkasan makan siang hari ini" },
+    { "name": "Log Broadcast", "description": "CRUDS log broadcast dengan retensi 12 bulan" },
+    { "name": "Mata Kuliah", "description": "CRUDS data master mata kuliah" },
+    { "name": "Periode Akademik", "description": "CRUDS data master periode akademik" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Data permintaan tidak valid",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "Unauthorized": {
+        "description": "Token tidak ditemukan, kedaluwarsa, atau tidak valid",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "Forbidden": {
+        "description": "Tidak memiliki hak akses untuk fitur ini",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "NotFound": {
+        "description": "Data tidak ditemukan",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "Conflict": {
+        "description": "Data sudah digunakan atau duplikat",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "Unprocessable": {
+        "description": "Melanggar aturan bisnis (retensi 12 bulan, riwayat 2 semester, atau masih direferensikan)",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "ServerError": {
+        "description": "Terjadi kesalahan pada server",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "pesan": { "type": "string", "example": "Data tidak valid" },
+          "kesalahan": { "type": "object", "additionalProperties": { "type": "string" } }
+        },
+        "required": ["pesan"]
+      },
+      "SuccessMessage": {
+        "type": "object",
+        "properties": {
+          "pesan": { "type": "string", "example": "Operasi berhasil" }
+        },
+        "required": ["pesan"]
+      },
+      "StatusData": {
+        "type": "object",
+        "properties": {
+          "layanan": { "type": "string", "example": "MakanYuk API" },
+          "waktu": { "type": "string", "example": "2026-12-27 10:00:00" }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["uname", "password"],
+        "properties": {
+          "uname": { "type": "string", "example": "superadmin" },
+          "password": { "type": "string", "format": "password", "example": "Password123" }
+        }
+      },
+      "LoginData": {
+        "type": "object",
+        "properties": {
+          "access_token": { "type": "string" },
+          "refresh_token": { "type": "string" },
+          "uname": { "type": "string", "example": "superadmin" },
+          "nama": { "type": "string", "example": "Super Admin" },
+          "peran": { "type": "string", "example": "Super Admin" }
+        }
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "required": ["refresh_token"],
+        "properties": {
+          "refresh_token": { "type": "string" }
+        }
+      },
+      "RefreshData": {
+        "type": "object",
+        "properties": {
+          "access_token": { "type": "string" }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": ["peran", "uname", "password"],
+        "properties": {
+          "peran": { "type": "string", "enum": ["Admin", "Asisten Dosen", "Instruktur"], "example": "Asisten Dosen" },
+          "uname": { "type": "string", "example": "budi.asisten" },
+          "password": { "type": "string", "format": "password", "example": "Password123" },
+          "nama": { "type": "string", "example": "Budi Santoso" },
+          "nama_admin": { "type": "string", "example": "Admin Baru" },
+          "no_tlpn": { "type": "string", "example": "081234567890" },
+          "alamat": { "type": "string", "example": "Jl. Kaliurang KM 5, Sleman" },
+          "id_tele": { "type": "string", "example": "@budi_asisten" }
+        }
+      },
+      "Admin": {
+        "type": "object",
+        "properties": {
+          "person_id": { "type": "string", "example": "PS-002" },
+          "uname": { "type": "string", "example": "adm.hendri" },
+          "nama_admin": { "type": "string", "example": "Hendri Kurniawan" },
+          "no_tlpn": { "type": "string", "example": "081227100101" },
+          "alamat": { "type": "string", "example": "Jl. Brawijaya No. 12, Bantul" },
+          "peran": { "type": "string", "example": "Admin" }
+        }
+      },
+      "AdminCreate": {
+        "type": "object",
+        "required": ["uname", "password", "nama_admin", "no_tlpn", "alamat"],
+        "properties": {
+          "uname": { "type": "string", "example": "adm.baru" },
+          "password": { "type": "string", "format": "password", "example": "Password123" },
+          "nama_admin": { "type": "string", "example": "Admin Baru" },
+          "no_tlpn": { "type": "string", "example": "081227100199" },
+          "alamat": { "type": "string", "example": "Jl. Ringroad Barat No. 10" }
+        }
+      },
+      "AdminUpdate": {
+        "type": "object",
+        "required": ["nama_admin", "no_tlpn", "alamat"],
+        "properties": {
+          "nama_admin": { "type": "string", "example": "Admin Diperbarui" },
+          "no_tlpn": { "type": "string", "example": "081227100199" },
+          "alamat": { "type": "string", "example": "Jl. Ringroad Barat No. 20" }
+        }
+      },
+      "Anggota": {
+        "type": "object",
+        "properties": {
+          "person_id": { "type": "string", "example": "PS-005" },
+          "uname": { "type": "string", "example": "rizky.pratama" },
+          "nama": { "type": "string", "example": "Rizky Pratama" },
+          "id_tele": { "type": "string", "example": "@rizky_pratama" },
+          "status": { "type": "string", "enum": ["Aktif", "Nonaktif"], "example": "Aktif" }
+        }
+      },
+      "AnggotaCreate": {
+        "type": "object",
+        "required": ["uname", "password", "nama", "id_tele"],
+        "properties": {
+          "uname": { "type": "string", "example": "andi.asisten" },
+          "password": { "type": "string", "format": "password", "example": "Password123" },
+          "nama": { "type": "string", "example": "Andi Pratama" },
+          "id_tele": { "type": "string", "example": "@andi_pratama" }
+        }
+      },
+      "AnggotaUpdate": {
+        "type": "object",
+        "required": ["nama", "id_tele"],
+        "properties": {
+          "nama": { "type": "string", "example": "Andi Pratama" },
+          "id_tele": { "type": "string", "example": "@andi_pratama" },
+          "status": { "type": "string", "enum": ["Aktif", "Nonaktif"], "example": "Aktif" }
+        }
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "required": ["password_baru"],
+        "properties": {
+          "password_baru": { "type": "string", "format": "password", "example": "PasswordBaru123" }
+        }
+      },
+      "ProfilSaya": {
+        "type": "object",
+        "properties": {
+          "person_id": { "type": "string", "example": "PS-005" },
+          "uname": { "type": "string", "example": "rizky.pratama" },
+          "nama": { "type": "string", "example": "Rizky Pratama" },
+          "jenis": { "type": "string", "example": "Asisten" },
+          "id_tele": { "type": "string", "example": "@rizky_pratama" },
+          "hari": { "type": "array", "items": { "type": "string" }, "example": ["Senin", "Rabu"] },
+          "hari_ini": { "type": "string", "example": "Senin" },
+          "berjadwal_hari_ini": { "type": "boolean", "example": true },
+          "sudah_mengambil": { "type": "boolean", "example": false }
+        }
+      },
+      "GantiPasswordRequest": {
+        "type": "object",
+        "required": ["password_lama", "password_baru"],
+        "properties": {
+          "password_lama": { "type": "string", "format": "password", "example": "Password123" },
+          "password_baru": { "type": "string", "format": "password", "example": "PasswordBaru123" }
+        }
+      },
+      "Jadwal": {
+        "type": "object",
+        "properties": {
+          "penugasan_id": { "type": "string", "example": "PN-001" },
+          "person_id": { "type": "string", "example": "PS-005" },
+          "uname": { "type": "string", "example": "rizky.pratama" },
+          "nama": { "type": "string", "example": "Rizky Pratama" },
+          "jenis": { "type": "string", "example": "Asisten" },
+          "kode_mk": { "type": "string", "example": "TI104" },
+          "nama_matakuliah": { "type": "string", "example": "Logika Teknik Pemrograman" },
+          "hari": { "type": "string", "enum": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"], "example": "Senin" },
+          "periode_id": { "type": "string", "example": "PR-001" },
+          "tahun_ajaran": { "type": "string", "example": "2026/2027" },
+          "semester": { "type": "string", "enum": ["Ganjil", "Genap"], "example": "Ganjil" },
+          "created_at": { "type": "string", "example": "2026-12-01 08:00:00" }
+        }
+      },
+      "JadwalCreate": {
+        "type": "object",
+        "required": ["uname", "hari", "kode_mk"],
+        "properties": {
+          "uname": { "type": "string", "example": "rizky.pratama" },
+          "hari": { "type": "string", "enum": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"], "example": "Senin" },
+          "kode_mk": { "type": "string", "example": "TI104" },
+          "periode_id": { "type": "string", "example": "PR-001" },
+          "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+          "tahun_ajaran": { "type": "string", "example": "2026/2027" }
+        }
+      },
+      "JadwalUpdate": {
+        "type": "object",
+        "required": ["hari"],
+        "properties": {
+          "hari": { "type": "string", "enum": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"], "example": "Selasa" },
+          "kode_mk": { "type": "string", "example": "TI104" },
+          "kode_mk_baru": { "type": "string", "example": "TI105" },
+          "periode_id": { "type": "string", "example": "PR-001" }
+        }
+      },
+      "RingkasanHariIni": {
+        "type": "object",
+        "properties": {
+          "hari": { "type": "string", "example": "Senin" },
+          "jumlah_makan_siang": { "type": "integer", "example": 6 }
+        }
+      },
+      "LogBroadcast": {
+        "type": "object",
+        "properties": {
+          "id_log": { "type": "integer", "example": 1 },
+          "person_id": { "type": "string", "example": "PS-005" },
+          "uname": { "type": "string", "example": "rizky.pratama", "nullable": true },
+          "nama": { "type": "string", "example": "Rizky Pratama", "nullable": true },
+          "waktu_kirim": { "type": "string", "example": "2026-12-20 11:30:00" },
+          "keterangan": { "type": "string", "example": "Makan siang sudah tersedia", "nullable": true }
+        }
+      },
+      "LogCreate": {
+        "type": "object",
+        "required": ["uname", "waktu_kirim"],
+        "properties": {
+          "uname": { "type": "string", "example": "rizky.pratama" },
+          "waktu_kirim": { "type": "string", "example": "2026-12-20 11:30:00" },
+          "keterangan": { "type": "string", "example": "Makan siang sudah tersedia", "nullable": true }
+        }
+      },
+      "LogUpdate": {
+        "type": "object",
+        "properties": {
+          "keterangan": { "type": "string", "example": "Pengingat makan siang diperbarui", "nullable": true }
+        }
+      },
+      "HapusLogLamaData": {
+        "type": "object",
+        "properties": {
+          "batas_waktu": { "type": "string", "example": "2024-12-27 00:00:00" },
+          "jumlah_terhapus": { "type": "integer", "example": 12 }
+        }
+      },
+      "Matakuliah": {
+        "type": "object",
+        "properties": {
+          "kode_mk": { "type": "string", "example": "TI503" },
+          "nama_matakuliah": { "type": "string", "example": "Pengembangan Web Service" }
+        }
+      },
+      "MatakuliahCreate": {
+        "type": "object",
+        "required": ["kode_mk", "nama_matakuliah"],
+        "properties": {
+          "kode_mk": { "type": "string", "example": "TI701" },
+          "nama_matakuliah": { "type": "string", "example": "Arsitektur Microservices" }
+        }
+      },
+      "MatakuliahUpdate": {
+        "type": "object",
+        "required": ["nama_matakuliah"],
+        "properties": {
+          "nama_matakuliah": { "type": "string", "example": "Arsitektur Microservices Lanjut" }
+        }
+      },
+      "PeriodeAkademik": {
+        "type": "object",
+        "properties": {
+          "periode_id": { "type": "string", "example": "PR-001" },
+          "tahun_ajaran": { "type": "string", "example": "2026/2027" },
+          "semester": { "type": "string", "enum": ["Ganjil", "Genap"], "example": "Ganjil" }
+        }
+      },
+      "PeriodeCreate": {
+        "type": "object",
+        "required": ["tahun_ajaran", "semester"],
+        "properties": {
+          "tahun_ajaran": { "type": "string", "example": "2027/2028" },
+          "semester": { "type": "string", "enum": ["Ganjil", "Genap"], "example": "Genap" }
+        }
+      },
+      "PeriodeUpdate": {
+        "type": "object",
+        "required": ["tahun_ajaran", "semester"],
+        "properties": {
+          "tahun_ajaran": { "type": "string", "example": "2027/2028" },
+          "semester": { "type": "string", "enum": ["Ganjil", "Genap"], "example": "Ganjil" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/status": {
+      "get": {
+        "tags": ["Status"],
+        "summary": "Cek status layanan",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Layanan aktif",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/StatusData" } } } } }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Login pengguna",
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } } },
+        "responses": {
+          "200": { "description": "Login berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/LoginData" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Perbarui JWT access token",
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RefreshRequest" } } } },
+        "responses": {
+          "200": { "description": "Token diperbarui", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/RefreshData" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Registrasi akun berbasis RBAC",
+        "description": "Admin hanya dapat didaftarkan oleh Super Admin. Asisten Dosen dan Instruktur dapat didaftarkan oleh Super Admin atau Admin.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterRequest" } } } },
+        "responses": {
+          "201": { "description": "Akun berhasil didaftarkan", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "type": "object" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/admin": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Daftar dan cari Admin",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Cari berdasarkan uname, nama, atau nomor telepon" }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "type": "array", "items": { "$ref": "#/components/schemas/Admin" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Tambah Admin baru",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AdminCreate" } } } },
+        "responses": {
+          "201": { "description": "Admin ditambahkan", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Admin" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/admin/{uname}": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Detail Admin",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Admin" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Admin"],
+        "summary": "Perbarui data Admin",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AdminUpdate" } } } },
+        "responses": {
+          "200": { "description": "Admin diperbarui", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Admin" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "tags": ["Admin"],
+        "summary": "Hapus Admin",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Admin dihapus", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessMessage" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Unprocessable" }
+        }
+      }
+    },
+    "/asisten": {
+      "get": {
+        "tags": ["Asisten"],
+        "summary": "Daftar dan cari Asisten Dosen",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "q", "in": "query", "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "type": "array", "items": { "$ref": "#/components/schemas/Anggota" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Asisten"],
+        "summary": "Tambah Asisten Dosen",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AnggotaCreate" } } } },
+        "responses": {
+          "201": { "description": "Ditambahkan", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Anggota" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/asisten/{uname}": {
+      "get": {
+        "tags": ["Asisten"],
+        "summary": "Detail Asisten Dosen",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Anggota" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Asisten"],
+        "summary": "Perbarui Asisten Dosen",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AnggotaUpdate" } } } },
+        "responses": {
+          "200": { "description": "Diperbarui", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Anggota" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "tags": ["Asisten"],
+        "summary": "Hapus Asisten Dosen",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Dihapus", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessMessage" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Unprocessable" }
+        }
+      }
+    },
+    "/asisten/{uname}/reset-password": {
+      "post": {
+        "tags": ["Asisten"],
+        "summary": "Reset password Asisten Dosen",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResetPasswordRequest" } } } },
+        "responses": {
+          "200": { "description": "Password direset", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessMessage" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/instruktur": {
+      "get": {
+        "tags": ["Instruktur"],
+        "summary": "Daftar dan cari Instruktur",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "q", "in": "query", "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "type": "array", "items": { "$ref": "#/components/schemas/Anggota" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Instruktur"],
+        "summary": "Tambah Instruktur",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AnggotaCreate" } } } },
+        "responses": {
+          "201": { "description": "Ditambahkan", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Anggota" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/instruktur/{uname}": {
+      "get": {
+        "tags": ["Instruktur"],
+        "summary": "Detail Instruktur",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Anggota" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Instruktur"],
+        "summary": "Perbarui Instruktur",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AnggotaUpdate" } } } },
+        "responses": {
+          "200": { "description": "Diperbarui", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Anggota" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "tags": ["Instruktur"],
+        "summary": "Hapus Instruktur",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Dihapus", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessMessage" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Unprocessable" }
+        }
+      }
+    },
+    "/instruktur/{uname}/reset-password": {
+      "post": {
+        "tags": ["Instruktur"],
+        "summary": "Reset password Instruktur",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResetPasswordRequest" } } } },
+        "responses": {
+          "200": { "description": "Password direset", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessMessage" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/saya": {
+      "get": {
+        "tags": ["Profil"],
+        "summary": "Informasi pribadi Asisten atau Instruktur yang login",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/ProfilSaya" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/saya/password": {
+      "put": {
+        "tags": ["Profil"],
+        "summary": "Ganti password sendiri",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GantiPasswordRequest" } } } },
+        "responses": {
+          "200": { "description": "Password diubah", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessMessage" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/jadwal": {
+      "get": {
+        "tags": ["Jadwal"],
+        "summary": "Daftar dan cari jadwal penugasan",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "uname", "in": "query", "schema": { "type": "string" } },
+          { "name": "periode_id", "in": "query", "schema": { "type": "string", "example": "PR-001" } }
+        ],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "type": "array", "items": { "$ref": "#/components/schemas/Jadwal" } } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Jadwal"],
+        "summary": "Tambah jadwal penugasan",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JadwalCreate" } } } },
+        "responses": {
+          "201": { "description": "Jadwal ditambahkan", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Jadwal" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/jadwal/{penugasan_id}": {
+      "get": {
+        "tags": ["Jadwal"],
+        "summary": "Detail jadwal penugasan berdasarkan ID",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "penugasan_id", "in": "path", "required": true, "schema": { "type": "string", "example": "PN-001" } }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Jadwal" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/jadwal/{uname}/{hari}": {
+      "put": {
+        "tags": ["Jadwal"],
+        "summary": "Perbarui jadwal penugasan",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "hari", "in": "path", "required": true, "schema": { "type": "string", "enum": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] } },
+          { "name": "kode_mk", "in": "query", "schema": { "type": "string" } },
+          { "name": "periode_id", "in": "query", "schema": { "type": "string" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JadwalUpdate" } } } },
+        "responses": {
+          "200": { "description": "Jadwal diperbarui", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Jadwal" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "tags": ["Jadwal"],
+        "summary": "Hapus jadwal penugasan (minimal berusia 12 bulan)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "uname", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "hari", "in": "path", "required": true, "schema": { "type": "string", "enum": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] } },
+          { "name": "kode_mk", "in": "query", "schema": { "type": "string" } },
+          { "name": "periode_id", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Jadwal dihapus", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessMessage" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Unprocessable" }
+        }
+      }
+    },
+    "/ringkasan": {
+      "get": {
+        "tags": ["Jadwal"],
+        "summary": "Ringkasan jumlah makan siang hari ini (WIB)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/RingkasanHariIni" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/log": {
+      "get": {
+        "tags": ["Log Broadcast"],
+        "summary": "Daftar dan cari log broadcast",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "bulan", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 24 } }
+        ],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "type": "array", "items": { "$ref": "#/components/schemas/LogBroadcast" } } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Log Broadcast"],
+        "summary": "Tambah log broadcast",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LogCreate" } } } },
+        "responses": {
+          "201": { "description": "Log ditambahkan", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/LogBroadcast" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/log/hapus-lama": {
+      "get": {
+        "tags": ["Log Broadcast"],
+        "summary": "Hapus log broadcast berusia lebih dari 24 bulan",
+        "description": "Dapat diakses menggunakan JWT Super Admin atau Bearer CRON_SECRET dari Vercel Cron.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Pembersihan selesai", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/HapusLogLamaData" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/log/{id}": {
+      "get": {
+        "tags": ["Log Broadcast"],
+        "summary": "Detail log broadcast",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/LogBroadcast" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Log Broadcast"],
+        "summary": "Perbarui keterangan log broadcast",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LogUpdate" } } } },
+        "responses": {
+          "200": { "description": "Log diperbarui", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/LogBroadcast" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Log Broadcast"],
+        "summary": "Hapus log broadcast (minimal berusia 12 bulan)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": {
+          "200": { "description": "Log dihapus", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessMessage" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Unprocessable" }
+        }
+      }
+    },
+    "/matakuliah": {
+      "get": {
+        "tags": ["Mata Kuliah"],
+        "summary": "Daftar dan cari mata kuliah",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "q", "in": "query", "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "type": "array", "items": { "$ref": "#/components/schemas/Matakuliah" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Mata Kuliah"],
+        "summary": "Tambah mata kuliah",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MatakuliahCreate" } } } },
+        "responses": {
+          "201": { "description": "Ditambahkan", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Matakuliah" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/matakuliah/{kode_mk}": {
+      "get": {
+        "tags": ["Mata Kuliah"],
+        "summary": "Detail mata kuliah",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "kode_mk", "in": "path", "required": true, "schema": { "type": "string", "example": "TI503" } }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Matakuliah" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Mata Kuliah"],
+        "summary": "Perbarui mata kuliah",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "kode_mk", "in": "path", "required": true, "schema": { "type": "string", "example": "TI503" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MatakuliahUpdate" } } } },
+        "responses": {
+          "200": { "description": "Diperbarui", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/Matakuliah" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Mata Kuliah"],
+        "summary": "Hapus mata kuliah",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "kode_mk", "in": "path", "required": true, "schema": { "type": "string", "example": "TI503" } }],
+        "responses": {
+          "200": { "description": "Dihapus", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessMessage" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Unprocessable" }
+        }
+      }
+    },
+    "/periode": {
+      "get": {
+        "tags": ["Periode Akademik"],
+        "summary": "Daftar dan cari periode akademik",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "q", "in": "query", "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "type": "array", "items": { "$ref": "#/components/schemas/PeriodeAkademik" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Periode Akademik"],
+        "summary": "Tambah periode akademik",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PeriodeCreate" } } } },
+        "responses": {
+          "201": { "description": "Ditambahkan", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/PeriodeAkademik" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/periode/{periode_id}": {
+      "get": {
+        "tags": ["Periode Akademik"],
+        "summary": "Detail periode akademik",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "periode_id", "in": "path", "required": true, "schema": { "type": "string", "example": "PR-001" } }],
+        "responses": {
+          "200": { "description": "Berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/PeriodeAkademik" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Periode Akademik"],
+        "summary": "Perbarui periode akademik",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "periode_id", "in": "path", "required": true, "schema": { "type": "string", "example": "PR-001" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PeriodeUpdate" } } } },
+        "responses": {
+          "200": { "description": "Diperbarui", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/PeriodeAkademik" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "tags": ["Periode Akademik"],
+        "summary": "Hapus periode akademik",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "periode_id", "in": "path", "required": true, "schema": { "type": "string", "example": "PR-001" } }],
+        "responses": {
+          "200": { "description": "Dihapus", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessMessage" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Unprocessable" }
+        }
+      }
+    }
+  }
+}

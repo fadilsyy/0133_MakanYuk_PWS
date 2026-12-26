@@ -6,7 +6,7 @@ const cors = require('cors');
 const connectDatabase = require('./config/db');
 const db = require('./models');
 const { periksaEnvServer } = require('./config/env');
-const { sukses } = require('./utils/respons');
+const { sukses, gagal } = require('./utils/respons');
 const { waktuSekarangWIB } = require('./utils/waktu');
 const { ruteTidakDitemukan, penanganError } = require('./middleware/errorHandler');
 const { mulaiHapusLogLama, hentikanHapusLogLama } = require('./jobs/hapusLogLama');
@@ -17,28 +17,43 @@ const jadwalRoutes = require('./routes/jadwalRoutes');
 const logRoutes = require('./routes/logRoutes');
 const masterRoutes = require('./routes/masterRoutes');
 
-let port;
-try {
-  ({ port } = periksaEnvServer());
-} catch (err) {
-  console.error(err.message);
-  process.exit(1);
-}
-
 const app = express();
 
 app.use(cors());
 app.use(express.json({ limit: '100kb' }));
 
-// Dokumentasi Swagger dapat diakses tanpa login dan tanpa koneksi database.
-app.use(require('./docs/swagger'));
+// Arahkan root ke dokumentasi Swagger UI.
+app.get('/', (req, res) => res.redirect('/api-docs'));
 
+// Dokumentasi dan status dapat diakses tanpa login dan tanpa koneksi database.
+app.use(require('./docs/swagger'));
 app.get('/api/v1/status', (req, res) => (
   sukses(res, 200, 'Layanan aktif', {
     layanan: 'MakanYuk API',
     waktu: waktuSekarangWIB()
   })
 ));
+
+// Lazy-init koneksi DB agar ramah cold start Vercel Serverless.
+let databaseReady = false;
+let databasePromise = null;
+
+app.use('/api/v1', async (req, res, next) => {
+  try {
+    if (!databaseReady) {
+      if (!databasePromise) {
+        databasePromise = connectDatabase();
+      }
+      await databasePromise;
+      databaseReady = true;
+    }
+    return next();
+  } catch (err) {
+    console.error('Database initialization failed:', err.message);
+    databasePromise = null;
+    return gagal(res, 500, 'Koneksi database gagal diinisialisasi');
+  }
+});
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1', userRoutes);
@@ -50,11 +65,14 @@ app.use(ruteTidakDitemukan);
 app.use(penanganError);
 
 const mulaiServer = async () => {
+  const { port } = periksaEnvServer();
   await connectDatabase();
+  databaseReady = true;
   mulaiHapusLogLama();
 
   const server = app.listen(port, '0.0.0.0', () => {
-    console.log(`Server MakanYuk API berjalan di http://0.0.0.0:${port}`);
+    console.log(`Server MakanYuk API berjalan di http://localhost:${port}`);
+    console.log(`Swagger UI: http://localhost:${port}/api-docs`);
   });
 
   const tutupServer = (sinyal) => {
@@ -75,7 +93,8 @@ const mulaiServer = async () => {
   process.on('SIGTERM', () => tutupServer('SIGTERM'));
 };
 
-if (require.main === module) {
+// Jalankan listener & interval hanya di lokal; Vercel mengimpor app langsung.
+if (require.main === module && !process.env.VERCEL) {
   mulaiServer().catch((err) => {
     console.error('Gagal menjalankan server:', err.message);
     process.exit(1);

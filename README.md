@@ -1,76 +1,133 @@
-# MakanYuk API - REST API Sistem Pengambilan MBG Asisten dan Instruktur
+# MakanYuk API — REST API Sistem Pengambilan MBG Asisten dan Instruktur
 
-REST API (Express + MySQL) untuk aplikasi mobile MakanYuk. Menangani autentikasi,
-pengelolaan user dan jadwal asistensi, QR Code harian, pencatatan log
-pengambilan MBG, serta pengiriman broadcast.
+REST API backend (Node.js, Express 5, PostgreSQL / Supabase, Sequelize ORM) untuk aplikasi mobile **MakanYuk** dan proyek akhir mata kuliah **Pengembangan Web Service (PWS)**. Menangani autentikasi JWT (access & refresh token), registrasi berbasis RBAC, pengelolaan akun (`Super Admin`, `Admin`, `Asisten Dosen`, `Instruktur`), data master (`matakuliah`, `periode_akademik`), jadwal penugasan, ringkasan makan siang harian, dan log broadcast.
 
-## 1. Deskripsi Singkat
+## 1. Repositori & Berkas Pengumpulan
 
-- **Autentikasi**: login, register, JWT access token, dan refresh token.
-- **Admin**: kelola user, jadwal asistensi, QR Code harian, log, dan broadcast.
-- **Pendamping Dosen**: klaim MBG dengan memindai QR Code (satu kali per hari,
-  hanya pada hari asistensi).
-- Dokumen acuan: SRS Sistem Pengambilan MBG Asisten dan Instruktur v1.0.
-
-## 2. Repositori
-
-| Komponen | Repositori |
+| Komponen | Tautan |
 | --- | --- |
-| Aplikasi mobile | 0133_MakanYuk |
-| REST API | 0133_API_MakanYuk (repo ini) |
+| Repositori API (PWS) | `https://github.com/fadilsyy/0133_MakanYuk_PWS` |
+| Repositori Mobile | `0133_MakanYuk` |
+| Deployment Vercel | `https://<project>.vercel.app` *(isi setelah deploy)* |
+| Swagger UI Online | `https://<project>.vercel.app/api-docs` *(isi setelah deploy)* |
+| ERD (Google Docs) | *(tambahkan tautan Google Docs)* |
+| Use Case Diagram (Google Docs) | *(tambahkan tautan Google Docs)* |
 
-## 3. Teknologi
+## 2. Teknologi
 
 | Komponen | Teknologi |
 | --- | --- |
 | Runtime | Node.js |
-| Framework | Express |
-| Database | MySQL (XAMPP) |
-| Driver database | mysql2 |
-| Konfigurasi | dotenv |
-| Autentikasi | JWT (access token + refresh token) |
-| Notifikasi | Firebase Cloud Messaging (Firebase Admin) |
+| Framework | Express 5 |
+| Database | PostgreSQL (lokal / Supabase cloud) |
+| ORM & Driver | Sequelize 6, `sequelize-cli`, `pg`, `pg-hstore` |
+| Keamanan | `bcrypt`, JWT (`jsonwebtoken` access + refresh token), RBAC middleware |
+| Dokumentasi API | OpenAPI 3.0.3 (`docs/openapi.json`) & Swagger UI CDN (`/api-docs`) |
+| Deployment | Vercel Serverless & Vercel Cron |
 
-## 4. Struktur Folder
+## 3. Arsitektur 4-Layer & Struktur Folder
 
 | Folder / File | Fungsi |
 | --- | --- |
-| server.js | Titik masuk server |
-| config | Konfigurasi koneksi database |
-| routes | Daftar endpoint per fitur |
-| controllers | Logika setiap endpoint |
-| middleware | Pengecekan JWT dan peran |
-| database | Skrip skema database (schema.sql) |
+| `server.js` | Entry point Express (mount Swagger, lazy DB init, ekspor `app` untuk Vercel) |
+| `vercel.json` | Konfigurasi build, routing serverless, dan cron harian pembersihan log |
+| `config/` | Konfigurasi Sequelize (`config.js`), koneksi DB (`db.js`), dan validasi env (`env.js`) |
+| `models/` | 7 model Sequelize + asosiasi otomatis (`index.js`) |
+| `routes/` | Definisi endpoint per modul (`auth`, `user`, `jadwal`, `log`, `master`) |
+| `controllers/` | Penanganan request/response HTTP standar `{ pesan, data, kesalahan }` |
+| `services/` | Logika bisnis, transaksi, validasi, retensi 12 bulan, dan proteksi RBAC |
+| `middleware/` | Autentikasi JWT, RBAC, `CRON_SECRET`, dan penangan error Sequelize/AppError |
+| `utils/` | Helper respons, `AppError`, validasi, waktu WIB, peran, dan generator ID |
+| `database/` | Migration (`migrations/`), seeder modular (`seeds/`), dan runner `seed.js` |
+| `jobs/` | Job lokal pembersihan log > 24 bulan (`hapusLogLama.js`) |
+| `docs/` | Spesifikasi OpenAPI (`openapi.json`) dan router Swagger UI (`swagger.js`) |
+| `tests/` | Smoke test Swagger, OpenAPI parity route, lazy DB init, dan proteksi JWT |
 
-## 5. Status Fitur
+## 4. Status Fitur
 
-Legenda: ⬜ belum | 🔄 dikerjakan | ✅ selesai
+Legenda: ✅ selesai | ⏸️ ditunda (selaras progres aplikasi Mobile)
 
 | No | Fitur | Status |
+| --- | --- | :---: |
+| 1 | Setup proyek & arsitektur 4-layer | ✅ |
+| 2 | Migrasi PostgreSQL (Supabase) + Sequelize ORM + 7 entitas berelasi | ✅ |
+| 3 | Autentikasi JWT (`login`, `refresh`, `register` berbasis RBAC) | ✅ |
+| 4 | CRUDS Admin (khusus `Super Admin`) | ✅ |
+| 5 | CRUDS Asisten Dosen & reset password (`Super Admin` & `Admin`) | ✅ |
+| 6 | CRUDS Instruktur & reset password (`Super Admin` & `Admin`) | ✅ |
+| 7 | CRUDS Jadwal Penugasan & ringkasan makan siang hari ini | ✅ |
+| 8 | CRUDS Log Broadcast & pembersihan otomatis > 24 bulan | ✅ |
+| 9 | CRUDS Data Master Mata Kuliah & Periode Akademik | ✅ |
+| 10 | Profil pribadi (`/saya`) & ganti password (`/saya/password`) | ✅ |
+| 11 | Dokumentasi Swagger / OpenAPI (`/api-docs`) & smoke test | ✅ |
+| 12 | Adaptasi Vercel Serverless & Cron endpoint | ✅ |
+| 13 | QR Code harian & klaim MBG (`pengambilan_harian`) | ⏸️ |
+| 14 | Broadcast push notification FCM (`perangkat`) | ⏸️ |
+
+## 5. Daftar Endpoint Utama (Base URL: `/api/v1`)
+
+Seluruh dokumentasi interaktif, schema request/response, dan tombol **Authorize (Bearer JWT)** tersedia di **`/api-docs`** (spesifikasi mentah di `/openapi.json`).
+
+| Modul | Method & Endpoint | Akses |
 | --- | --- | --- |
-| 1 | Setup proyek dan struktur folder | ✅ |
-| 2 | Skema database dan koneksi | ⬜ |
-| 3 | Autentikasi (login, register, JWT, refresh token) | ⬜ |
-| 4 | Endpoint User (CRUDS) | ⬜ |
-| 5 | Endpoint Jadwal Asistensi (CRUDS) | ⬜ |
-| 6 | Endpoint QR Code Harian (CRUDS) | ⬜ |
-| 7 | Endpoint Scan QR dan klaim MBG | ⬜ |
-| 8 | Endpoint Log Pengambilan (CRUDS) | ⬜ |
-| 9 | Endpoint Broadcast dan FCM (CRUDS) | ⬜ |
+| Status | `GET /status` | Publik |
+| Auth | `POST /auth/login`, `POST /auth/refresh` | Publik |
+| Auth | `POST /auth/register` (`Admin` oleh Super Admin; `Asisten`/`Instruktur` oleh Super Admin/Admin) | JWT + RBAC |
+| Admin | `GET/POST /admin`, `GET/PUT/DELETE /admin/:uname` | `Super Admin` |
+| Asisten | `GET/POST /asisten`, `GET/PUT/DELETE /asisten/:uname`, `POST /asisten/:uname/reset-password` | `Super Admin`, `Admin` |
+| Instruktur | `GET/POST /instruktur`, `GET/PUT/DELETE /instruktur/:uname`, `POST /instruktur/:uname/reset-password` | `Super Admin`, `Admin` |
+| Profil | `GET /saya`, `PUT /saya/password` | `Asisten`, `Instruktur` |
+| Jadwal | `GET/POST /jadwal`, `GET /jadwal/:penugasan_id`, `PUT/DELETE /jadwal/:uname/:hari`, `GET /ringkasan` | `Super Admin`, `Admin` |
+| Log | `GET/POST /log`, `GET/PUT/DELETE /log/:id` | `Super Admin`, `Admin` |
+| Cron Log | `GET /log/hapus-lama` | `Super Admin` / `CRON_SECRET` |
+| Mata Kuliah | `GET/POST /matakuliah`, `GET/PUT/DELETE /matakuliah/:kode_mk` | `Super Admin`, `Admin` |
+| Periode | `GET/POST /periode`, `GET/PUT/DELETE /periode/:periode_id` | `Super Admin`, `Admin` |
 
-## 6. Progress Mingguan (Weekly Progress)
+## 6. Menjalankan secara Lokal
 
-### Minggu 1 (23 November 2026 - 29 November 2026)
+1. Pastikan **Node.js** dan **PostgreSQL** terpasang.
+2. Install dependensi:
+   ```bash
+   npm install
+   ```
+3. Salin `.env.example` menjadi `.env`, lalu isi konfigurasi database lokal (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_DATABASE`, `DB_DIALECT=postgres`), JWT, serta variabel seed Super Admin.
+4. Jalankan migration dan seeder:
+   ```bash
+   npm run migrate
+   npm run seed
+   ```
+5. Jalankan server pengembangan dan test:
+   ```bash
+   npm run dev
+   npm test
+   ```
+6. Buka `http://localhost:3000/api-docs` untuk mencoba endpoint lewat Swagger UI.
 
-- **Inisialisasi dan Setup Proyek** (`[hash]`): Inisialisasi Node.js, penambahan Express, mysql2, dotenv, cors, dan nodemon, serta .gitignore.
-- **Struktur Folder dan Environment** (`[hash]`): Pembuatan folder config, routes, controllers, middleware, dan database beserta file kosong, serta .env.example.
-- **Dokumentasi** (`[hash]`): Penambahan README repo API.
+## 7. Deployment Vercel + Supabase
 
-## 7. Cara Menjalankan
+1. Buat project **Supabase** dan salin connection string PostgreSQL ke environment variable Vercel sebagai **`POSTGRES_URL`**.
+2. Set environment variables berikut di dashboard Vercel:
+   - `NODE_ENV=production`
+   - `POSTGRES_URL=<connection-string-supabase>`
+   - `JWT_SECRET=<rahasia-access>`
+   - `JWT_REFRESH_SECRET=<rahasia-refresh>`
+   - `JWT_ACCESS_EXPIRES=15m`
+   - `JWT_REFRESH_EXPIRES=1d`
+   - `CRON_SECRET=<rahasia-cron>`
+3. Jalankan migration & seed terhadap database Supabase dari lokal (opsional satu kali), lalu deploy repository ke Vercel.
 
-1. Pastikan Node.js terpasang.
-2. Clone repositori ini dan jalankan `npm install`.
-3. Salin `.env.example` menjadi `.env`, lalu isi nilainya sesuai komputer Anda.
+## 8. Progress Mingguan (Weekly Progress)
 
-Pada tahap ini server masih berupa kerangka kosong. Langkah menjalankan server,
-database, dan daftar endpoint akan ditambahkan saat fitur dikerjakan.
+### Minggu 1 (23 November 2026 – 29 November 2026)
+- **Setup Awal Proyek** (`35a356d`): Inisialisasi Node.js, struktur folder awal, konfigurasi `.gitignore`, dan README.
+
+### Minggu 2 (14 Desember 2026 – 20 Desember 2026)
+- **Fondasi API, Auth & CRUD** (`831da3b`, `19eae91`, `17a31be`, `bbe16f8`, `16feb2e`, `3221eed`): Implementasi koneksi DB, JWT login/refresh, middleware otorisasi, validasi, manajemen user, jadwal, log, dan profil pribadi.
+- **Refaktor Skema & Performa** (`edb43a7`, `5a9cac2`): Penyempurnaan relasi tabel, penanganan peran pengguna, dan penyederhanaan query.
+
+### Minggu 3 (21 Desember 2026 – 27 Desember 2026)
+- **Arsitektur 4-Layer & Seed Modular** (`dbd8976`, `ccb61fa`, `3ab4fcf`, `7100bd2`, `687a61f`, `2e942b3`): Pemisahan `routes → controllers → services → models`, transaksi DB, aturan retensi 12 bulan, dan penyelarasan seeder mata kuliah/penugasan.
+- **Migrasi PostgreSQL, Sequelize & `bcrypt`** (`e17e9eb`): Migrasi penuh dari `mysql2` + `bcryptjs` ke PostgreSQL (Supabase), Sequelize ORM (7 model + migration awal + 9 seeder), dan `bcrypt`, serta pembersihan file kosong.
+- **Auth Register RBAC & CRUDS Master** (`d76a992`): Penambahan `POST /api/v1/auth/register` terproteksi RBAC, CRUDS `matakuliah` & `periode_akademik`, serta endpoint `GET` detail per item (total 44 operasi).
+- **Swagger / OpenAPI & Smoke Test** (`bea36a4`): Penambahan `docs/openapi.json`, Swagger UI CDN (`docs/swagger.js`), dan `tests/swagger.test.js` (`node:test`).
+- **Adaptasi Vercel Serverless, Cron & README** *(commit tahap ini)*: Lazy DB init, ekspor `app`, endpoint `GET /api/v1/log/hapus-lama` (`Super Admin`/`CRON_SECRET`), `vercel.json`, update test (45 operasi), dan pembaruan penuh README.

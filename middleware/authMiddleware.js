@@ -53,7 +53,20 @@ const izinkanPeran = (...peranDiizinkan) => {
   };
 };
 
+const izinkanSuperAdminAtauCron = (req, res, next) => {
+  const headerOtorisasi = req.headers.authorization;
+  if (typeof headerOtorisasi === 'string' && headerOtorisasi.startsWith('Bearer ')) {
+    const token = headerOtorisasi.slice(7).trim();
+    if (process.env.CRON_SECRET && token === process.env.CRON_SECRET) {
+      return next();
+    }
+  }
+
+  return autentikasi(req, res, () => izinkanPeran('Super Admin')(req, res, next));
+};
+
 module.exports = {
   autentikasi,
-  izinkanPeran
+  izinkanPeran,
+  izinkanSuperAdminAtauCron
 };
