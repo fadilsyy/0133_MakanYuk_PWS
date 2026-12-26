@@ -141,6 +141,16 @@ const daftarJadwal = async (query = {}) => {
     ));
 };
 
+const detailJadwal = async (penugasanIdInput) => {
+  const baris = await Penugasan.findByPk(ambilTeks(penugasanIdInput), {
+    include: includeJadwal()
+  });
+  if (!baris) {
+    throw new AppError(404, 'Jadwal tidak ditemukan');
+  }
+  return formatBarisJadwal(baris);
+};
+
 const tambahJadwal = async (tubuh = {}) => {
   const uname = ambilTeks(tubuh.uname);
   const hari = ambilTeks(tubuh.hari);
@@ -432,6 +442,7 @@ const ringkasanHariIni = async () => {
 
 module.exports = {
   daftarJadwal,
+  detailJadwal,
   tambahJadwal,
   ubahJadwal,
   hapusJadwal,

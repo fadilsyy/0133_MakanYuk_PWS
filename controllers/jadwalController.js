@@ -6,6 +6,11 @@ const daftarJadwal = async (req, res) => {
   return sukses(res, 200, 'Daftar jadwal berhasil diambil', data);
 };
 
+const detailJadwal = async (req, res) => {
+  const data = await jadwalService.detailJadwal(req.params.penugasan_id);
+  return sukses(res, 200, 'Detail jadwal berhasil diambil', data);
+};
+
 const tambahJadwal = async (req, res) => {
   const data = await jadwalService.tambahJadwal(req.body);
   return sukses(res, 201, 'Jadwal berhasil ditambahkan', data);
@@ -38,6 +43,7 @@ const ringkasanHariIni = async (req, res) => {
 
 module.exports = {
   daftarJadwal,
+  detailJadwal,
   tambahJadwal,
   ubahJadwal,
   hapusJadwal,

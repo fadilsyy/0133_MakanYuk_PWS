@@ -6,6 +6,11 @@ const daftarLog = async (req, res) => {
   return sukses(res, 200, 'Daftar log broadcast berhasil diambil', data);
 };
 
+const detailLog = async (req, res) => {
+  const data = await logService.detailLog(req.params.id);
+  return sukses(res, 200, 'Detail log broadcast berhasil diambil', data);
+};
+
 const tambahLog = async (req, res) => {
   const data = await logService.tambahLog(req.body);
   return sukses(res, 201, 'Log broadcast berhasil ditambahkan', data);
@@ -23,6 +28,7 @@ const hapusLog = async (req, res) => {
 
 module.exports = {
   daftarLog,
+  detailLog,
   tambahLog,
   ubahLog,
   hapusLog

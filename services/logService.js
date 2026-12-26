@@ -86,6 +86,22 @@ const daftarLog = async (query = {}) => {
   return baris.map(formatBarisLog);
 };
 
+const detailLog = async (idInput) => {
+  const idLog = parseIdPositif(idInput);
+  if (!idLog) {
+    throw new AppError(404, 'Log broadcast tidak ditemukan');
+  }
+
+  const logAda = await LogBroadcast.findByPk(idLog, {
+    include: [{ model: Person, as: 'person', attributes: ['uname', 'nama'], required: false }]
+  });
+  if (!logAda) {
+    throw new AppError(404, 'Log broadcast tidak ditemukan');
+  }
+
+  return formatBarisLog(logAda);
+};
+
 const tambahLog = async (tubuh = {}) => {
   const uname = ambilTeks(tubuh.uname);
   const waktuKirim = ambilTeks(tubuh.waktu_kirim);
@@ -180,6 +196,7 @@ const hapusLogLamaOtomatis = async () => {
 
 module.exports = {
   daftarLog,
+  detailLog,
   tambahLog,
   ubahLog,
   hapusLog,

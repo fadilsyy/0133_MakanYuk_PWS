@@ -1,6 +1,11 @@
 const authService = require('../services/authService');
 const { sukses } = require('../utils/respons');
 
+const register = async (req, res) => {
+  const data = await authService.register(req.pengguna, req.body);
+  return sukses(res, 201, 'Akun berhasil didaftarkan', data);
+};
+
 const login = async (req, res) => {
   const data = await authService.login(req.body);
   return sukses(res, 200, 'Login berhasil', data);
@@ -12,6 +17,7 @@ const refresh = async (req, res) => {
 };
 
 module.exports = {
+  register,
   login,
   refresh
 };

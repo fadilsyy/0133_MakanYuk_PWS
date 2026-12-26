@@ -7,6 +7,11 @@ const daftarAdmin = async (req, res) => {
   return sukses(res, 200, 'Daftar admin berhasil diambil', data);
 };
 
+const detailAdmin = async (req, res) => {
+  const data = await userService.detailAdmin(req.params.uname);
+  return sukses(res, 200, 'Detail admin berhasil diambil', data);
+};
+
 const tambahAdmin = async (req, res) => {
   const data = await userService.tambahAdmin(req.body);
   return sukses(res, 201, 'Admin berhasil ditambahkan', data);
@@ -30,6 +35,10 @@ const buatHandlerAnggota = (jenis) => {
     daftar: async (req, res) => {
       const data = await userService.daftarAnggota(jenis, req.query.q);
       return sukses(res, 200, `Daftar ${labelKecil} berhasil diambil`, data);
+    },
+    detail: async (req, res) => {
+      const data = await userService.detailAnggota(jenis, req.params.uname);
+      return sukses(res, 200, `Detail ${labelKecil} berhasil diambil`, data);
     },
     tambah: async (req, res) => {
       const data = await userService.tambahAnggota(jenis, req.body);
@@ -65,6 +74,7 @@ const gantiPasswordSaya = async (req, res) => {
 
 module.exports = {
   daftarAdmin,
+  detailAdmin,
   tambahAdmin,
   ubahAdmin,
   hapusAdmin,

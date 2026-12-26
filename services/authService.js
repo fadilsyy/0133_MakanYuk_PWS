@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
 const { Person } = require('../models');
+const userService = require('./userService');
 const AppError = require('../utils/appError');
 const { petakanPeranPublik } = require('../utils/peran');
 const {
@@ -91,7 +92,47 @@ const refresh = async (tubuh = {}) => {
   };
 };
 
+const register = async (pengguna, tubuh = {}) => {
+  const peran = ambilTeks(tubuh.peran || tubuh.jenis_personel);
+
+  if (peran === 'Super Admin') {
+    throw new AppError(403, 'Akun Super Admin tidak dapat didaftarkan melalui endpoint ini');
+  }
+
+  if (peran === 'Admin') {
+    if (pengguna?.peran !== 'Super Admin') {
+      throw new AppError(403, 'Hanya Super Admin yang dapat mendaftarkan Admin');
+    }
+
+    return userService.tambahAdmin({
+      ...tubuh,
+      nama_admin: tubuh.nama_admin || tubuh.nama
+    });
+  }
+
+  if (peran === 'Asisten' || peran === 'Asisten Dosen') {
+    if (!['Super Admin', 'Admin'].includes(pengguna?.peran)) {
+      throw new AppError(403, 'Anda tidak memiliki hak akses untuk mendaftarkan Asisten Dosen');
+    }
+
+    return userService.tambahAnggota('asisten', tubuh);
+  }
+
+  if (peran === 'Instruktur') {
+    if (!['Super Admin', 'Admin'].includes(pengguna?.peran)) {
+      throw new AppError(403, 'Anda tidak memiliki hak akses untuk mendaftarkan Instruktur');
+    }
+
+    return userService.tambahAnggota('instruktur', tubuh);
+  }
+
+  throw new AppError(400, 'Data tidak valid', {
+    peran: 'Peran harus bernilai Admin, Asisten Dosen, atau Instruktur'
+  });
+};
+
 module.exports = {
+  register,
   login,
   refresh
 };

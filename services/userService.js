@@ -87,6 +87,25 @@ const daftarAdmin = async (qInput) => {
   });
 };
 
+const detailAdmin = async (unameInput) => {
+  const admin = await Person.findOne({
+    where: { uname: ambilTeks(unameInput), jenis_personel: 'Admin' },
+    attributes: [
+      'person_id',
+      'uname',
+      ['nama', 'nama_admin'],
+      'no_tlpn',
+      'alamat',
+      ['jenis_personel', 'peran']
+    ],
+    raw: true
+  });
+  if (!admin) {
+    throw new AppError(404, 'Admin tidak ditemukan');
+  }
+  return admin;
+};
+
 const tambahAdmin = async (tubuh = {}) => {
   const uname = ambilTeks(tubuh.uname);
   const password = typeof tubuh.password === 'string' ? tubuh.password : '';
@@ -241,6 +260,19 @@ const daftarAnggota = async (jenis, qInput) => {
     order: [['nama', 'ASC']],
     raw: true
   });
+};
+
+const detailAnggota = async (jenis, unameInput) => {
+  const { peranDb, label } = KONFIGURASI_ANGGOTA[jenis];
+  const anggota = await Person.findOne({
+    where: { uname: ambilTeks(unameInput), jenis_personel: peranDb },
+    attributes: ['person_id', 'uname', 'nama', 'id_tele', 'status'],
+    raw: true
+  });
+  if (!anggota) {
+    throw new AppError(404, `${label} tidak ditemukan`);
+  }
+  return anggota;
 };
 
 const tambahAnggota = async (jenis, tubuh = {}) => {
@@ -505,10 +537,12 @@ const gantiPasswordSaya = async (uname, tubuh = {}) => {
 
 module.exports = {
   daftarAdmin,
+  detailAdmin,
   tambahAdmin,
   ubahAdmin,
   hapusAdmin,
   daftarAnggota,
+  detailAnggota,
   tambahAnggota,
   ubahAnggota,
   hapusAnggota,
