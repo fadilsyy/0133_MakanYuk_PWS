@@ -16,10 +16,22 @@ const userRoutes = require('./routes/userRoutes');
 const jadwalRoutes = require('./routes/jadwalRoutes');
 const logRoutes = require('./routes/logRoutes');
 const masterRoutes = require('./routes/masterRoutes');
+const chatbotRoutes = require('./routes/chatbotRoutes');
 
 const app = express();
+const daftarOrigin = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 
-app.use(cors());
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  return next();
+});
+app.use(cors(daftarOrigin.length > 0 ? { origin: daftarOrigin } : undefined));
 app.use(express.json({ limit: '100kb' }));
 
 // Arahkan root ke dokumentasi Swagger UI.
@@ -60,6 +72,7 @@ app.use('/api/v1', userRoutes);
 app.use('/api/v1', jadwalRoutes);
 app.use('/api/v1', logRoutes);
 app.use('/api/v1', masterRoutes);
+app.use('/api/v1', chatbotRoutes);
 
 app.use(ruteTidakDitemukan);
 app.use(penanganError);

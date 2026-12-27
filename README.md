@@ -23,6 +23,7 @@ REST API backend (Node.js, Express 5, PostgreSQL / Supabase, Sequelize ORM) untu
 | ORM & Driver | Sequelize 6, `sequelize-cli`, `pg`, `pg-hstore` |
 | Keamanan | `bcrypt`, JWT (`jsonwebtoken` access + refresh token), RBAC middleware |
 | Dokumentasi API | OpenAPI 3.0.3 (`docs/openapi.json`) & Swagger UI CDN (`/api-docs`) |
+| AI Chatbot | Groq REST API (`openai/gpt-oss-20b` / `openai/gpt-oss-120b`) + PostgreSQL View `v_person_publik` |
 | Deployment | Vercel Serverless & Vercel Cron |
 
 ## 3. Arsitektur 4-Layer & Struktur Folder
@@ -61,8 +62,9 @@ Legenda: ✅ selesai | ⏸️ ditunda (selaras progres aplikasi Mobile)
 | 10 | Profil pribadi (`/saya`) & ganti password (`/saya/password`) | ✅ |
 | 11 | Dokumentasi Swagger / OpenAPI (`/api-docs`) & smoke test | ✅ |
 | 12 | Adaptasi Vercel Serverless & Cron endpoint | ✅ |
-| 13 | QR Code harian & klaim MBG (`pengambilan_harian`) | ⏸️ |
-| 14 | Broadcast push notification FCM (`perangkat`) | ⏸️ |
+| 13 | Chatbot AI Groq (`v_person_publik`, khusus `Admin` & `Super Admin`) | ✅ |
+| 14 | QR Code harian & klaim MBG (`pengambilan_harian`) | ⏸️ |
+| 15 | Broadcast push notification FCM (`perangkat`) | ⏸️ |
 
 ## 5. Daftar Endpoint Utama (Base URL: `/api/v1`)
 
@@ -82,6 +84,7 @@ Seluruh dokumentasi interaktif, schema request/response, dan tombol **Authorize 
 | Cron Log | `GET /log/hapus-lama` | `Super Admin` / `CRON_SECRET` |
 | Mata Kuliah | `GET/POST /matakuliah`, `GET/PUT/DELETE /matakuliah/:kode_mk` | `Super Admin`, `Admin` |
 | Periode | `GET/POST /periode`, `GET/PUT/DELETE /periode/:periode_id` | `Super Admin`, `Admin` |
+| Chatbot | `POST /chatbot` (`{ pertanyaan }`, Groq AI via view `v_person_publik`) | `Super Admin`, `Admin` |
 
 ## 6. Menjalankan secara Lokal
 
@@ -90,7 +93,7 @@ Seluruh dokumentasi interaktif, schema request/response, dan tombol **Authorize 
    ```bash
    npm install
    ```
-3. Salin `.env.example` menjadi `.env`, lalu isi konfigurasi database lokal (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_DATABASE`, `DB_DIALECT=postgres`), JWT, serta variabel seed Super Admin.
+3. Salin `.env.example` menjadi `.env`, lalu isi konfigurasi database lokal (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_DATABASE`, `DB_DIALECT=postgres`), JWT, variabel seed Super Admin, serta `GROQ_API_KEY` (opsional untuk endpoint chatbot).
 4. Jalankan migration dan seeder:
    ```bash
    npm run migrate

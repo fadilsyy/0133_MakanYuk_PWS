@@ -21,7 +21,8 @@
     { "name": "Jadwal", "description": "CRUDS jadwal penugasan & ringkasan makan siang hari ini" },
     { "name": "Log Broadcast", "description": "CRUDS log broadcast dengan retensi 12 bulan" },
     { "name": "Mata Kuliah", "description": "CRUDS data master mata kuliah" },
-    { "name": "Periode Akademik", "description": "CRUDS data master periode akademik" }
+    { "name": "Periode Akademik", "description": "CRUDS data master periode akademik" },
+    { "name": "Chatbot", "description": "Asisten AI Groq seputar aplikasi dan data MakanYuk (Admin & Super Admin)" }
   ],
   "components": {
     "securitySchemes": {
@@ -58,6 +59,18 @@
       },
       "ServerError": {
         "description": "Terjadi kesalahan pada server",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "BadGateway": {
+        "description": "Gagal memperoleh jawaban dari layanan AI eksternal (Groq)",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "ServiceUnavailable": {
+        "description": "Layanan chatbot belum dikonfigurasi",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "TooManyRequests": {
+        "description": "Terlalu banyak permintaan dalam waktu singkat (rate limit)",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
       }
     },
@@ -342,6 +355,21 @@
           "tahun_ajaran": { "type": "string", "example": "2027/2028" },
           "semester": { "type": "string", "enum": ["Ganjil", "Genap"], "example": "Ganjil" }
         }
+      },
+      "ChatbotRequest": {
+        "type": "object",
+        "required": ["pertanyaan"],
+        "properties": {
+          "pertanyaan": { "type": "string", "maxLength": 500, "example": "Berapa jatah makan siang hari ini dan siapa saja yang berjadwal?" }
+        }
+      },
+      "ChatbotData": {
+        "type": "object",
+        "properties": {
+          "pertanyaan": { "type": "string" },
+          "jawaban": { "type": "string" },
+          "model": { "type": "string", "example": "openai/gpt-oss-20b" }
+        }
       }
     }
   },
@@ -369,6 +397,7 @@
           "200": { "description": "Login berhasil", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/LoginData" } } } } } },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/ServerError" }
         }
       }
@@ -383,6 +412,7 @@
           "200": { "description": "Token diperbarui", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/RefreshData" } } } } } },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/ServerError" }
         }
       }
@@ -979,6 +1009,24 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "422": { "$ref": "#/components/responses/Unprocessable" }
+        }
+      }
+    },
+    "/chatbot": {
+      "post": {
+        "tags": ["Chatbot"],
+        "summary": "Tanya chatbot AI seputar MakanYuk dan data database",
+        "description": "Khusus Admin dan Super Admin. Membaca data aman melalui view v_person_publik (tanpa pass, no_tlpn, alamat) dan menjawab menggunakan Groq API.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChatbotRequest" } } } },
+        "responses": {
+          "200": { "description": "Jawaban berhasil diperoleh", "content": { "application/json": { "schema": { "type": "object", "properties": { "pesan": { "type": "string" }, "data": { "$ref": "#/components/schemas/ChatbotData" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "502": { "$ref": "#/components/responses/BadGateway" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
         }
       }
     }

@@ -1,6 +1,7 @@
 // Smoke test dokumentasi OpenAPI, Swagger UI, lazy DB init, parity route, dan proteksi JWT tanpa DB sungguhan.
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const jwt = require('jsonwebtoken');
 
 process.env.NODE_ENV = 'development';
 process.env.DB_DIALECT = 'postgres';
@@ -28,6 +29,9 @@ const userRoutes = require('../routes/userRoutes');
 const jadwalRoutes = require('../routes/jadwalRoutes');
 const logRoutes = require('../routes/logRoutes');
 const masterRoutes = require('../routes/masterRoutes');
+const chatbotRoutes = require('../routes/chatbotRoutes');
+const { buatRateLimiter } = require('../middleware/rateLimitMiddleware');
+const { bersihkanJawaban } = require('../services/chatbotService');
 
 const ambilOperasi = (router, prefix = '') => (
   router.stack
@@ -65,6 +69,10 @@ test('Swagger, OpenAPI, lazy DB init, parity route, JWT, dan smoke check HTTP', 
     const statusRes = await fetch(`${base}/api/v1/status`);
     assert.equal(statusRes.status, 200);
     assert.equal((await statusRes.json()).data.layanan, 'MakanYuk API');
+    assert.equal(statusRes.headers.get('x-powered-by'), null);
+    assert.equal(statusRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(statusRes.headers.get('x-frame-options'), 'DENY');
+    assert.equal(statusRes.headers.get('referrer-policy'), 'no-referrer');
     assert.equal(databaseCalls, 0);
 
     const actual = [
@@ -73,13 +81,14 @@ test('Swagger, OpenAPI, lazy DB init, parity route, JWT, dan smoke check HTTP', 
       ...ambilOperasi(userRoutes),
       ...ambilOperasi(jadwalRoutes),
       ...ambilOperasi(logRoutes),
-      ...ambilOperasi(masterRoutes)
+      ...ambilOperasi(masterRoutes),
+      ...ambilOperasi(chatbotRoutes)
     ];
     const documented = Object.entries(spec.paths)
       .flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m} ${p}`));
 
     assert.deepEqual(documented.sort(), actual.sort());
-    assert.equal(documented.length, 45);
+    assert.equal(documented.length, 46);
 
     const publik = ['/status', '/auth/login', '/auth/refresh'];
     for (const [p, ops] of Object.entries(spec.paths)) {
@@ -108,6 +117,13 @@ test('Swagger, OpenAPI, lazy DB init, parity route, JWT, dan smoke check HTTP', 
     assert.equal((await cronRes.json()).pesan, 'Token tidak ditemukan');
     assert.equal(databaseCalls, 1);
 
+    process.env.CRON_SECRET = 'cron-rahasia-test';
+    const cronWrong = await fetch(`${base}/api/v1/log/hapus-lama`, {
+      headers: { Authorization: 'Bearer salah-secret' }
+    });
+    assert.equal(cronWrong.status, 401);
+    delete process.env.CRON_SECRET;
+
     const regRes = await fetch(`${base}/api/v1/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -128,6 +144,51 @@ test('Swagger, OpenAPI, lazy DB init, parity route, JWT, dan smoke check HTTP', 
     const notFoundRes = await fetch(`${base}/api/v1/tidak-ada`);
     assert.equal(notFoundRes.status, 404);
     assert.equal((await notFoundRes.json()).pesan, 'Rute tidak ditemukan');
+
+    const chatbotNoToken = await fetch(`${base}/api/v1/chatbot`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    assert.equal(chatbotNoToken.status, 401);
+    assert.equal((await chatbotNoToken.json()).pesan, 'Token tidak ditemukan');
+
+    const tokenAsisten = jwt.sign({ uname: 'rizky.pratama', peran: 'Asisten', tipe: 'access' }, process.env.JWT_SECRET);
+    const chatbotForbidden = await fetch(`${base}/api/v1/chatbot`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAsisten}` },
+      body: JSON.stringify({ pertanyaan: 'Halo' })
+    });
+    assert.equal(chatbotForbidden.status, 403);
+    assert.equal((await chatbotForbidden.json()).pesan, 'Anda tidak memiliki hak akses untuk fitur ini');
+
+    const tokenAdmin = jwt.sign({ uname: 'adm.hendri', peran: 'Admin', tipe: 'access' }, process.env.JWT_SECRET);
+    const chatbotBadReq = await fetch(`${base}/api/v1/chatbot`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+      body: '{}'
+    });
+    assert.equal(chatbotBadReq.status, 400);
+    assert.equal((await chatbotBadReq.json()).pesan, 'Data tidak valid');
+
+    const bersih = bersihkanJawaban('Halo <script>alert(1)</script><iframe src="x"></iframe><img onerror=alert(1)> klik javascript:evil() dunia');
+    assert.equal(bersih, 'Halo  klik evil() dunia');
+
+    const limiter = buatRateLimiter({ jendelaMs: 60000, maksPermintaan: 2, pesan: 'Limit tercapai' });
+    let lolos = 0;
+    let statusLimit = null;
+    let retryAfter = null;
+    const mockRes = {
+      setHeader(k, v) { if (k === 'Retry-After') retryAfter = v; },
+      status(kode) { statusLimit = kode; return this; },
+      json() { return this; }
+    };
+    limiter({ ip: '1.1.1.1' }, mockRes, () => { lolos += 1; });
+    limiter({ ip: '1.1.1.1' }, mockRes, () => { lolos += 1; });
+    limiter({ ip: '1.1.1.1' }, mockRes, () => { lolos += 1; });
+    assert.equal(lolos, 2);
+    assert.equal(statusLimit, 429);
+    assert.ok(Number(retryAfter) >= 1);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await db.sequelize.close();

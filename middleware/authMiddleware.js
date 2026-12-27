@@ -1,6 +1,14 @@
+const crypto = require('node:crypto');
 const jwt = require('jsonwebtoken');
 
 const { gagal } = require('../utils/respons');
+
+const bandingkanRahasia = (nilai, target) => {
+  if (!nilai || !target) return false;
+  const a = Buffer.from(String(nilai), 'utf8');
+  const b = Buffer.from(String(target), 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
 
 const autentikasi = (req, res, next) => {
   const headerOtorisasi = req.headers.authorization;
@@ -57,7 +65,7 @@ const izinkanSuperAdminAtauCron = (req, res, next) => {
   const headerOtorisasi = req.headers.authorization;
   if (typeof headerOtorisasi === 'string' && headerOtorisasi.startsWith('Bearer ')) {
     const token = headerOtorisasi.slice(7).trim();
-    if (process.env.CRON_SECRET && token === process.env.CRON_SECRET) {
+    if (bandingkanRahasia(token, process.env.CRON_SECRET)) {
       return next();
     }
   }
