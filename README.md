@@ -6,12 +6,12 @@ REST API backend (Node.js, Express 5, PostgreSQL / Supabase, Sequelize ORM) untu
 
 | Komponen | Tautan |
 | --- | --- |
-| Repositori API (PWS) | https://github.com/fadilsyy/0133_MakanYuk_PWS |
-| Repositori Mobile | `0133_MakanYuk` |
-| Deployment Vercel | https://makanyuk-api.vercel.app |
-| Swagger UI Online | https://makanyuk-api.vercel.app/api-docs |
-| ERD (Google Docs) | https://docs.google.com/document/d/1HS9kkOwYycELAyMlEtmJ4jDqiwA__dFxsopkvegYmsg/edit?usp=sharing |
-| Use Case Diagram (Google Docs) | https://docs.google.com/document/d/1J9kImRbmBENEyt4DJRkgIPvu8lkWOwj9Nbfvmb4RpoA/edit?usp=sharing |
+| Repositori API (PWS) | [0133_MakanYuk_PWS](https://github.com/fadilsyy/0133_MakanYuk_PWS) |
+| Repositori Mobile | [0133_MakanYuk](https://github.com/fadilsyy/0133_MakanYuk) |
+| Deployment Vercel | [makanyuk-api.vercel.app](https://makanyuk-api.vercel.app) |
+| Swagger UI Online | [makanyuk-api.vercel.app/api-docs](https://makanyuk-api.vercel.app/api-docs) |
+| ERD (Google Docs) | [Lihat ERD](https://docs.google.com/document/d/1HS9kkOwYycELAyMlEtmJ4jDqiwA__dFxsopkvegYmsg/edit) |
+| Use Case Diagram (Google Docs) | [Lihat Use Case Diagram](https://docs.google.com/document/d/1J9kImRbmBENEyt4DJRkgIPvu8lkWOwj9Nbfvmb4RpoA/edit) |
 
 ## 2. Teknologi
 
