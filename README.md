@@ -8,8 +8,8 @@ REST API backend (Node.js, Express 5, PostgreSQL / Supabase, Sequelize ORM) untu
 | --- | --- |
 | Repositori API (PWS) | `https://github.com/fadilsyy/0133_MakanYuk_PWS` |
 | Repositori Mobile | `0133_MakanYuk` |
-| Deployment Vercel | `https://<project>.vercel.app` *(isi setelah deploy)* |
-| Swagger UI Online | `https://<project>.vercel.app/api-docs` *(isi setelah deploy)* |
+| Deployment Vercel | https://makanyuk-api.vercel.app |
+| Swagger UI Online | https://makanyuk-api.vercel.app/api-docs |
 | ERD (Google Docs) | *(tambahkan tautan Google Docs)* |
 | Use Case Diagram (Google Docs) | *(tambahkan tautan Google Docs)* |
 
@@ -133,4 +133,6 @@ Seluruh dokumentasi interaktif, schema request/response, dan tombol **Authorize 
 - **Migrasi PostgreSQL, Sequelize & `bcrypt`** (`e17e9eb`): Migrasi penuh dari `mysql2` + `bcryptjs` ke PostgreSQL (Supabase), Sequelize ORM (7 model + migration awal + 9 seeder), dan `bcrypt`, serta pembersihan file kosong.
 - **Auth Register RBAC & CRUDS Master** (`d76a992`): Penambahan `POST /api/v1/auth/register` terproteksi RBAC, CRUDS `matakuliah` & `periode_akademik`, serta endpoint `GET` detail per item (total 44 operasi).
 - **Swagger / OpenAPI & Smoke Test** (`bea36a4`): Penambahan `docs/openapi.json`, Swagger UI CDN (`docs/swagger.js`), dan `tests/swagger.test.js` (`node:test`).
-- **Adaptasi Vercel Serverless, Cron & README** *(commit tahap ini)*: Lazy DB init, ekspor `app`, endpoint `GET /api/v1/log/hapus-lama` (`Super Admin`/`CRON_SECRET`), `vercel.json`, update test (45 operasi), dan pembaruan penuh README.
+- **Adaptasi Vercel Serverless, Cron & README** (`f069ddb`): Lazy DB init, ekspor `app`, endpoint `GET /api/v1/log/hapus-lama` (`Super Admin`/`CRON_SECRET`), `vercel.json`, update test, dan pembaruan penuh README.
+- **Chatbot AI Groq & Hardening Keamanan** (`95efa47`, `d18d1f4`): Integrasi Groq API (`openai/gpt-oss-20b`), PostgreSQL view `v_person_publik`, rate limiter, security headers, `timingSafeEqual` pada `CRON_SECRET`, sanitasi XSS, anti-prompt-injection, dan kompresi konteks hemat TPM.
+- **Perbaikan RBAC Register & Finalisasi README** *(commit tahap ini)*: Urutan middleware `izinkanPeran` pada `POST /auth/register`, regression test, serta pengisian tautan live Vercel dan Swagger UI online.

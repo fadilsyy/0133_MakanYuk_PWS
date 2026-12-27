@@ -1,6 +1,6 @@
 const express = require('express');
 
-const { autentikasi } = require('../middleware/authMiddleware');
+const { autentikasi, izinkanPeran } = require('../middleware/authMiddleware');
 const { buatRateLimiter } = require('../middleware/rateLimitMiddleware');
 const { register, login, refresh } = require('../controllers/authController');
 
@@ -11,7 +11,7 @@ const batasLogin = buatRateLimiter({
   pesan: 'Terlalu banyak percobaan login, coba lagi dalam 1 menit'
 });
 
-router.post('/register', autentikasi, register);
+router.post('/register', autentikasi, izinkanPeran('Super Admin', 'Admin'), register);
 router.post('/login', batasLogin, login);
 router.post('/refresh', refresh);
 

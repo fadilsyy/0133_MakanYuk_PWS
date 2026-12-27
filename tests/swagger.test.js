@@ -154,6 +154,14 @@ test('Swagger, OpenAPI, lazy DB init, parity route, JWT, dan smoke check HTTP', 
     assert.equal((await chatbotNoToken.json()).pesan, 'Token tidak ditemukan');
 
     const tokenAsisten = jwt.sign({ uname: 'rizky.pratama', peran: 'Asisten', tipe: 'access' }, process.env.JWT_SECRET);
+    const regForbidden = await fetch(`${base}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAsisten}` },
+      body: '{}'
+    });
+    assert.equal(regForbidden.status, 403);
+    assert.equal((await regForbidden.json()).pesan, 'Anda tidak memiliki hak akses untuk fitur ini');
+
     const chatbotForbidden = await fetch(`${base}/api/v1/chatbot`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAsisten}` },
