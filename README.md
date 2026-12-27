@@ -6,12 +6,12 @@ REST API backend (Node.js, Express 5, PostgreSQL / Supabase, Sequelize ORM) untu
 
 | Komponen | Tautan |
 | --- | --- |
-| Repositori API (PWS) | `https://github.com/fadilsyy/0133_MakanYuk_PWS` |
+| Repositori API (PWS) | https://github.com/fadilsyy/0133_MakanYuk_PWS |
 | Repositori Mobile | `0133_MakanYuk` |
 | Deployment Vercel | https://makanyuk-api.vercel.app |
 | Swagger UI Online | https://makanyuk-api.vercel.app/api-docs |
-| ERD (Google Docs) | *(tambahkan tautan Google Docs)* |
-| Use Case Diagram (Google Docs) | *(tambahkan tautan Google Docs)* |
+| ERD (Google Docs) | https://docs.google.com/document/d/1HS9kkOwYycELAyMlEtmJ4jDqiwA__dFxsopkvegYmsg/edit?usp=sharing |
+| Use Case Diagram (Google Docs) | https://docs.google.com/document/d/1J9kImRbmBENEyt4DJRkgIPvu8lkWOwj9Nbfvmb4RpoA/edit?usp=sharing |
 
 ## 2. Teknologi
 
@@ -34,10 +34,10 @@ REST API backend (Node.js, Express 5, PostgreSQL / Supabase, Sequelize ORM) untu
 | `vercel.json` | Konfigurasi build, routing serverless, dan cron harian pembersihan log |
 | `config/` | Konfigurasi Sequelize (`config.js`), koneksi DB (`db.js`), dan validasi env (`env.js`) |
 | `models/` | 7 model Sequelize + asosiasi otomatis (`index.js`) |
-| `routes/` | Definisi endpoint per modul (`auth`, `user`, `jadwal`, `log`, `master`) |
+| `routes/` | Definisi endpoint per modul (`auth`, `user`, `jadwal`, `log`, `master`, `chatbot`) |
 | `controllers/` | Penanganan request/response HTTP standar `{ pesan, data, kesalahan }` |
 | `services/` | Logika bisnis, transaksi, validasi, retensi 12 bulan, dan proteksi RBAC |
-| `middleware/` | Autentikasi JWT, RBAC, `CRON_SECRET`, dan penangan error Sequelize/AppError |
+| `middleware/` | Autentikasi JWT, RBAC, `CRON_SECRET`, rate limiter, dan penangan error Sequelize/AppError |
 | `utils/` | Helper respons, `AppError`, validasi, waktu WIB, peran, dan generator ID |
 | `database/` | Migration (`migrations/`), seeder modular (`seeds/`), dan runner `seed.js` |
 | `jobs/` | Job lokal pembersihan log > 24 bulan (`hapusLogLama.js`) |
@@ -117,6 +117,8 @@ Seluruh dokumentasi interaktif, schema request/response, dan tombol **Authorize 
    - `JWT_ACCESS_EXPIRES=15m`
    - `JWT_REFRESH_EXPIRES=1d`
    - `CRON_SECRET=<rahasia-cron>`
+   - `GROQ_API_KEY=<api-key-groq>`
+   - `GROQ_MODEL=openai/gpt-oss-20b`
 3. Jalankan migration & seed terhadap database Supabase dari lokal (opsional satu kali), lalu deploy repository ke Vercel.
 
 ## 8. Progress Mingguan (Weekly Progress)
@@ -135,4 +137,5 @@ Seluruh dokumentasi interaktif, schema request/response, dan tombol **Authorize 
 - **Swagger / OpenAPI & Smoke Test** (`bea36a4`): Penambahan `docs/openapi.json`, Swagger UI CDN (`docs/swagger.js`), dan `tests/swagger.test.js` (`node:test`).
 - **Adaptasi Vercel Serverless, Cron & README** (`f069ddb`): Lazy DB init, ekspor `app`, endpoint `GET /api/v1/log/hapus-lama` (`Super Admin`/`CRON_SECRET`), `vercel.json`, update test, dan pembaruan penuh README.
 - **Chatbot AI Groq & Hardening Keamanan** (`95efa47`, `d18d1f4`): Integrasi Groq API (`openai/gpt-oss-20b`), PostgreSQL view `v_person_publik`, rate limiter, security headers, `timingSafeEqual` pada `CRON_SECRET`, sanitasi XSS, anti-prompt-injection, dan kompresi konteks hemat TPM.
-- **Perbaikan RBAC Register & Finalisasi README** *(commit tahap ini)*: Urutan middleware `izinkanPeran` pada `POST /auth/register`, regression test, serta pengisian tautan live Vercel dan Swagger UI online.
+- **Perbaikan RBAC Register & Finalisasi README** (`7aed5ea`): Urutan middleware `izinkanPeran` pada `POST /auth/register`, regression test, serta pengisian tautan live Vercel dan Swagger UI online.
+- **Tautan Berkas Pengumpulan** *(commit tahap ini)*: Penambahan tautan publik Google Docs ERD & Use Case Diagram serta penyempurnaan akhir README.
